@@ -1232,7 +1232,7 @@ img{max-width:100%}
       <div class="row"><label>Aim / scope key</label><div class="opts" id="set-adsmode"><button class="opt" data-v="hold">Hold</button><button class="opt" data-v="toggle">Toggle</button></div></div>
       <div id="binds"></div>
       <button class="opt" id="btn-binds-reset">Reset keys to defaults</button>
-      <div class="row saverow"><label>Save data</label><div><div class="savebtns"><button class="opt" id="btn-export-save">Export save data</button><button class="opt" id="btn-import-save">Import save data</button></div><small id="set-export-status">JSON backup of progress, settings and keys · import restores a file exported here</small></div></div>
+      <div class="row saverow"><label>Save data</label><div><small id="set-export-status">Your progress is kept in your Riftline account: sign in from the Multiplayer screen to save it and play on any device.</small></div></div>
     </section>
     <section class="setpane hidden" data-pane="mouse">
       <div class="row"><label for="set-sens">Sensitivity</label><input type="range" id="set-sens" min="0.05" max="3" step="0.01"><output id="o-sens"></output></div>
@@ -1509,6 +1509,7 @@ img{max-width:100%}
 .mpcl-row{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#a9b6c0}.mpcl-row b{color:var(--off);text-align:right}
 .mpcs-c .mpbtn{margin-top:auto;width:100%}.mpcs-c .mpbtn:first-of-type{margin-top:10px}
 .mplbme.dim{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mplb-flag{display:block;color:#ffb35c;margin-top:3px;font-size:11px;line-height:1.3}
 @media(max-width:520px){.mpcs{grid-template-columns:1fr}}
 /* header tabs + leaderboard */
 .mptabs{display:flex;gap:2px;margin-left:22px;align-self:stretch;align-items:flex-end;margin-bottom:-15px}
@@ -17374,7 +17375,7 @@ const Lobby = {
         <div><b>${s.matches}</b><small>Matches</small></div><div><b>${wr}%</b><small>Win rate</small></div><div><b>${kd}</b><small>K/D</small></div><div><b>${fmt(s.kills)}</b><small>Kills</small></div>
         <div><b>${s.kills ? Math.round(100 * s.hs / s.kills) : 0}%</b><small>Headshot kills</small></div><div><b>${s.ranked}</b><small>Ranked played</small></div><div><b>${s.rankedWins}</b><small>Ranked wins</small></div><div><b>${s.rounds}</b><small>Rounds</small></div></div></div>
       <div class="cbox wide"><div class="sect">Match history</div>${d.history.length ? `<div class="hist">${d.history.map(h => `<div class="hrow ${h.won ? 'w' : 'l'}"><img src="${Portraits.get(h.agent) || ''}" alt=""><b>${h.won ? 'Victory' : 'Defeat'}</b><span>${MODE_LABEL[h.mode] || h.mode}</span><span>${h.map}</span><span class="sc">${h.score}</span><span>${h.k} / ${h.d} / ${h.a}</span><span class="rr">${h.rr == null ? (h.mode === 'rq' || h.mode === 'rs' ? 'Placement' : '') : (h.rr > 0 ? '+' : '') + h.rr + ' RR'}</span><small>${new Date(h.t).toLocaleDateString()}</small></div>`).join('')}</div>` : '<p class="note">Play a match to start your history.</p>'}</div>
-      <div class="cbox wide savebox"><div class="savebtns"><button class="opt" data-export="1">Export save data</button><button class="opt" data-import="1">Import save data</button></div><small id="career-export-status">Export downloads a JSON backup of your rank, history, cosmetics, settings and keys. Import restores one of those files (edited files are refused) and replaces what is in this browser.</small></div>
+      <div class="cbox wide savebox"><small id="career-export-status">Your rank, history and cosmetics are saved to your Riftline account. Sign in from the Multiplayer screen to keep them and play on any device.</small></div>
       <div class="cbox wide danger"><button class="opt" data-reset="1">Reset progress</button><small>Progress is saved in this browser only.</small></div>
     </div>`;
   },
@@ -18176,8 +18177,7 @@ function initMenus() {
   syncers.push(bindOpts('set-part', () => Settings.particles, v => { Settings.particles = v; FX.setQuality(R.quality); }));
   syncers.push(bindOpts('set-tracers', () => Settings.tracers, v => Settings.tracers = v));
   syncers.push(bindOpts('set-outline', () => Settings.outline, v => { Settings.outline = v; Outline.apply(); }));
-  $('btn-export-save').addEventListener('click', () => SaveExport.run($('set-export-status')));
-  $('btn-import-save').addEventListener('click', () => SaveImport.run($('set-export-status')));
+
   syncers.push(bindOpts('set-adsmode', () => Settings.adsMode, v => { Settings.adsMode = v; Input.adsT = false; }));
   syncers.push(bindOpts('set-nameplates', () => Settings.nameplates, v => { Settings.nameplates = +v; }));
   syncers.push(bindOpts('set-combatrep', () => Settings.combatReport, v => { Settings.combatReport = +v; if (!Settings.combatReport) CombatReport.hide(); }));
@@ -18505,11 +18505,9 @@ const Net = {
     el.innerHTML = `<div class="mpacc-id"><div class="mpacc-card" style="background:${card.bg || '#1c2d39'}"><img src="${Portraits.get(d.avatar) || Portraits.get(Settings.agent) || ''}" alt=""></div>
         <div class="mpacc-nm"><label>Player name<input id="mp-name" maxlength="16" value="${NetU.esc(this.cleanName(d.name || 'Player'))}" autocomplete="off" spellcheck="false"></label><small>Level ${d.level | 0} · ${st.matches | 0} matches · ${st.wins | 0} wins · same name as Settings</small></div></div>
       <div class="mpacc-rks">${rk('rq')}${rk('rs')}</div>
-      <div class="mpacc-sv">${this.cloudStrip()}<div class="mprow wrap mpsvb"><button class="mpbtn sm ghost" id="mp-imp">Import save</button><button class="mpbtn sm ghost" id="mp-exp">Export save</button></div><small id="mp-savest">${Cloud.on() ? 'An imported save becomes your cloud save.' : 'Bring your rank, stats and skins from another copy of Riftline: export there, import here.'}</small></div>`;
+      <div class="mpacc-sv">${this.cloudStrip()}<small id="mp-savest">${Cloud.on() ? 'Your progress saves to your account and follows you to any device you sign in on.' : 'Sign in to keep your rank, stats and skins in your account and play on any device.'}</small></div>`;
     const sb = id => $(id) && ($(id).onclick = () => { Sfx.init(); Sfx.ui(); id === 'mp-acctb' ? this.acctDialog() : this.authDialog(id === 'mp-signup' ? 'signup' : 'login'); });
     sb('mp-signin'); sb('mp-signup'); sb('mp-acctb');
-    $('mp-imp').onclick = () => { Sfx.init(); Sfx.ui(); try { SaveImport.run($('mp-savest')); } catch (e) { $('mp-savest').textContent = 'Import is not available in this version'; } };
-    $('mp-exp').onclick = () => { Sfx.init(); Sfx.ui(); try { SaveExport.run($('mp-savest')); } catch (e) { $('mp-savest').textContent = 'Export is not available in this version'; } };
     const ni = $('mp-name'); ni.addEventListener('change', () => { const n = this.cleanName(ni.value); ni.value = n; this.setName(n); if (this.role && this.lobby) this.rename(n); });
     if (focus) ni.focus();
   },
@@ -19743,7 +19741,7 @@ function guestAct(P, a) {
 //  • First sign-in (the account has no cloud save yet): this browser's save goes into the account.
 //  • Any other device: you get the account's save from the last time you were signed in, automatically.
 //  • Whatever that replaces on the device is kept as a backup you can restore from Account.
-//  • Import save keeps working: an imported save becomes the new cloud save.
+//  • No save files: Import / Export save are removed; accounts are the only way to move progress between devices.
 const Cloud = {
   auth: null, meta: null, busy: false, pendingFix: false, lastAt: 0, err: '', synced: false,   // synced: this device's save matches the account's (only then may it post ranks)
   get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } },
@@ -19759,6 +19757,8 @@ const Cloud = {
   },
   init() {
     this.auth = this.get('rlmp.auth');
+    const rm = this.get('rlmp.resetmsg');   // shown once, after the corrected save has loaded
+    if (rm) { this.set('rlmp.resetmsg', null); setTimeout(() => { try { UI.toast('Your save failed the leaderboard’s career check: ' + (rm.q || []).map(q => q === 'rq' ? 'Quick Ranked' : 'Standard Ranked').join(' + ') + ' reset to Iron 1, and credits, Flux and skins removed. If this is a mistake, contact the server owner: your original save is kept and can be restored.', 'enemy'); } catch (e) { } }, 2500); }
     setInterval(() => this.tick(), 20000);
     window.addEventListener('beforeunload', () => { if (this.on() && !this.busy) this.tick(true); });
   },
@@ -19789,13 +19789,16 @@ const Cloud = {
       else if (srv.sha === loc.sha) this.mark(srv.at, srv.sha);                   // already the same
       else if (sp && sp.at === srv.at) await this.upload(loc, srv.at);            // only this device changed since it last synced (played, imported)
       else { await this.pull(loc); this.busy = false; return; }                   // otherwise the account's last save wins (device copy kept as a backup; the page reloads)
-      this.synced = true;
+      if (!this._reset) this.synced = true;
     } catch (e) { this.err = e.message; if (e.status === 503 || !e.status) this.pendingFix = true; Net.renderAccount(); }   // server/database waking: the 20 s tick tries again
     this.busy = false;
+    if (this._reset) { this._reset = false; return this.reconcile(); }
     if (this.synced) Net.lbSubmit();
   },
   async upload(loc, base, force) {
-    try { const r = await this.api('acct/save', 'PUT', { data: loc.text, base, force: !!force }); this.mark(r.at, r.sha); }
+    try { const r = await this.api('acct/save', 'PUT', { data: loc.text, base, force: !!force }); this.mark(r.at, r.sha);
+      // the server's rank check failed and reset a rank to Iron 1 in the cloud save: pull that corrected save right away
+      if (r.reset && r.reset.length) { this.pendingFix = true; this._reset = true; this.set('rlmp.resetmsg', { q: r.reset, why: r.why || {} }); } }
     catch (e) { if (e.status === 409) { this.busy = false; this.pendingFix = true; return this.reconcile(); } throw e; }
   },
   async pull(loc) {
@@ -19816,6 +19819,7 @@ const Cloud = {
     try { const loc = await this.local(); if (loc.sha !== sp.sha) await this.upload(loc, sp.at); }
     catch (e) { this.err = e.message; }
     this.busy = false;
+    if (this._reset && !this.inMatch()) { this._reset = false; this.reconcile(); }
   },
   signedOut(msg) { this.auth = null; this.meta = null; this._started = false; this.synced = false; this.set('rlmp.auth', null); Net.renderAccount(); if (msg) try { UI.toast(msg, 'enemy'); } catch (e) { } if (Net.tab === 'lb') Net.lbLoad(); },
   async signIn(kind, f) {
@@ -20268,7 +20272,7 @@ Object.assign(Net, {
     const j = this.lbData, mine = this.account()[this.lbKeyOf()];
     st.textContent = `${label} · top ${Math.min(j.rows.length, 100)} of ${j.total} ranked player${j.total === 1 ? '' : 's'}` + (j.persistent ? '' : ' · temporary board (no database connected)');
     const rr = e => `${e.r | 0} RR`;
-    if (j.me) me.innerHTML = `<div class="mplbme"><span class="pos">#${j.me.pos}</span>${this.badge(j.me.i, 40)}<div><b>${NetU.esc(j.me.n)}</b><small>${NetU.esc(Rank.name(j.me.i))} · ${rr(j.me)} · peak ${NetU.esc(Rank.name(j.me.k))}</small></div></div>`;
+    if (j.me) me.innerHTML = `<div class="mplbme"><span class="pos">#${j.me.pos}</span>${this.badge(j.me.i, 40)}<div><b>${NetU.esc(j.me.n)}</b><small>${NetU.esc(Rank.name(j.me.i))} · ${rr(j.me)} · peak ${NetU.esc(Rank.name(j.me.k))}</small>${j.me.flag ? `<small class="mplb-flag">Rank ${NetU.esc(j.me.flag)}</small>` : ''}</div></div>`;
     else if (!Cloud.on()) { me.innerHTML = `<div class="mplbme dim"><span>Sign in to appear on the leaderboard. Your current ranks count.</span><button class="mpbtn sm on" id="mp-lbsign">Sign in</button></div>`; $('mp-lbsign').onclick = () => { Sfx.init(); Sfx.ui(); this.authDialog('login'); }; }
     else me.innerHTML = `<div class="mplbme dim">${mine.i < 0 ? `You’re unranked in ${label}. Finish your placement matches and you’ll show up here.` : 'You’ll show up here in a moment. Press Refresh if you don’t.'}</div>`;
     if (!j.rows.length) { list.innerHTML = `<p class="mplb-empty">Nobody is ranked in ${label} yet. Be the first.</p>`; return; }

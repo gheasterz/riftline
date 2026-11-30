@@ -51,31 +51,147 @@ function initTables() {
     create table if not exists rl_friends (a text not null, b text not null, st text not null, req text not null, created bigint not null, primary key (a, b));
     create table if not exists rl_blocks (uid text not null, target text not null, created bigint not null, primary key (uid, target));
     alter table rl_users add column if not exists seen bigint not null default 0;
+    alter table rl_lb add column if not exists games int not null default -1;
+    alter table rl_lb add column if not exists flag text not null default '';
+    alter table rl_users add column if not exists trusted boolean not null default false;
+    create table if not exists rl_quarantine (id serial primary key, uid text not null, at bigint not null, why text not null, data text not null, restored boolean not null default false);
     delete from rl_lb where pid not in (select pid from rl_users);
     delete from rl_lb where mode not in ('rq', 'rs');`)   // entries from before accounts are dropped: one entry per account from now on
-    .then(() => { LB.db = true; console.log('leaderboard: database ready'); console.log('accounts: database ready'); }).catch(e => { console.log('database not reachable yet, retrying in 5 s:', e.message); setTimeout(dbInit, 5000); });
+    .then(() => { LB.db = true; console.log('leaderboard: database ready'); console.log('accounts: database ready'); lbSweep().catch(e => console.log('leaderboard sweep:', e.message)); }).catch(e => { console.log('database not reachable yet, retrying in 5 s:', e.message); setTimeout(dbInit, 5000); });
 }
 // a sleeping Neon database can take a few seconds to wake: keep retrying instead of silently falling back to memory
 function dbInit() { LB.pool.query('select 1').then(() => initTables(), e => { console.log('database still waking:', e.message); setTimeout(dbInit, 5000); }); }
 if (LB.pool) initTables();
 if (!LB.pool) console.log(process.env.DATABASE_URL ? 'leaderboard: run npm install (pg missing), using memory' : 'leaderboard: no DATABASE_URL, using memory');
+// ---- RANK VERIFICATION: the board only lists ranks read from the account's own cloud save, after career checks.
+// Every limit is the game's own hard maximum, so no real career can trip one. A rank that fails is reset to Iron 1, 0 RR
+// in the cloud save itself (devices pull the corrected save) and on the board.
+// Score = one number for "how far up": 100 per division below Eternal (+ RR), then Eternal's cumulative ladder RR on top.
+const LB_IDX = 21, PLACEMENTS = 3;
+const RV = { PLACED_MAX: LB_IDX * 100,   // placements can place at most Vanguard 3 (the game clamps to LB_IDX - 1)
+  PER_GAME: 250 };                       // one ranked game: the biggest RR swing plus a double rank-up, with room to spare
+const rvScore = R => R.idx < LB_IDX ? R.idx * 100 + R.rr : LB_IDX * 100 + R.rr;
+const num = (v, lo, hi) => typeof v === 'number' && isFinite(v) && v >= lo && v <= hi;
+const IRON = () => ({ idx: 0, rr: 0, peak: 0, placed: PLACEMENTS, shields: 0, mmr: 0, sys: 2 });
+// what the save claims: career-stat problems (bad) and per-queue rank problems (badQ)
+function rvRead(prof) {
+  const st = prof && prof.stats || {}, out = { lv: num(prof && prof.level, 1, 1000) ? Math.floor(prof.level) : 1, games: num(st.ranked, 0, 1e6) ? Math.floor(st.ranked) : 0, ranks: {}, bad: [], badQ: {} };
+  const n = k => num(st[k], 0, 1e7) ? st[k] : -1, qbad = (q, why) => (out.badQ[q] = out.badQ[q] || []).push(why);
+  if (n('matches') < 0 || n('wins') < 0 || n('ranked') < 0) out.bad.push('career stats are missing or invalid');
+  else {
+    if (n('wins') > n('matches')) out.bad.push('more wins than matches');
+    if (n('ranked') > n('matches')) out.bad.push('more ranked games than matches');
+    if (n('rankedWins') > n('ranked')) out.bad.push('more ranked wins than ranked games');
+    if (n('losses') >= 0 && n('wins') + n('losses') > n('matches') + 1) out.bad.push('wins + losses exceed matches');
+  }
+  let placedGames = 0;
+  for (const q of LB_MODES) {
+    const R = prof && prof.ranks && prof.ranks[q]; if (!R || typeof R !== 'object') continue;
+    if (!num(R.idx, -1, RANK_TOP) || !num(R.rr, 0, 99999) || !num(R.placed | 0, 0, 1e6)) { qbad(q, 'invalid rank values'); continue; }
+    const idx = Math.floor(R.idx), rr = Math.floor(R.rr), placed = R.placed | 0; placedGames += Math.min(placed, PLACEMENTS);
+    if (idx < 0 || placed < PLACEMENTS) continue;                                      // unranked / in placements: nothing to list
+    if (idx < LB_IDX && rr > 99) { qbad(q, 'RR above 99 below Eternal'); continue; }
+    if (num(R.peak, -1, RANK_TOP) && R.peak < idx) { qbad(q, 'rank above its own peak'); continue; }
+    out.ranks[q] = { idx, rr, peak: Math.max(idx, num(R.peak, 0, RANK_TOP) ? Math.floor(R.peak) : idx) };
+  }
+  if (!out.bad.length && out.games < placedGames) out.bad.push('fewer ranked games than placement games');
+  // career floor: reaching a rank takes games (both queues share the ranked-games count, so each is checked against all of it)
+  for (const q in out.ranks) if (rvScore(out.ranks[q]) > RV.PLACED_MAX + RV.PER_GAME * Math.max(0, out.games - PLACEMENTS)) qbad(q, 'rank higher than ' + out.games + ' ranked games can reach');
+  // recent match history: each ranked result's RR swing must be possible
+  for (const h of (Array.isArray(prof && prof.history) ? prof.history : []).slice(0, 25)) if (h && h.rr != null && !num(h.rr, -80, 80)) { out.bad.push('match history has an impossible RR change'); break; }
+  return out;
+}
+// career stats that can't be true are pulled back into line (so the reset save passes next time)
+function rvFixStats(st) {
+  const f = k => (st[k] = num(st[k], 0, 1e7) ? Math.floor(st[k]) : 0);
+  for (const k of ['matches', 'wins', 'losses', 'ranked', 'rankedWins', 'kills', 'deaths', 'assists', 'hs', 'rounds', 'roundsWon']) f(k);
+  st.wins = Math.min(st.wins, st.matches); st.losses = Math.min(st.losses, st.matches - st.wins);
+  st.ranked = Math.min(st.ranked, st.matches); st.rankedWins = Math.min(st.rankedWins, st.ranked);
+}
+// read the stored cloud save; list valid ranks. A save that fails is reset: failed ranks → Iron 1 / 0 RR, and the account's
+// Prism credits, Flux and skins are wiped. Fail-safes for real players:
+//  • the original save is copied to rl_quarantine first (nothing is ever lost) and can be put back from /admin in one click
+//  • accounts marked trusted on /admin skip the checks for good
+//  • switching to an older save lineage (fewer ranked games than the last entry) is never treated as cheating
+//  • the start-up sweep stops and resets nobody if an unusual share of players would be reset (that means a bug, not cheaters)
+async function lbFromSave(u, opt) {
+  opt = opt || {}; if (LB.breaker && !opt.dry && !opt.force) opt.dry = true, opt.paused = true;   // breaker tripped: check but never reset
+  const sv = await saveGet(u.uid); if (!sv || !sv.data) return { ok: true, reset: [] };
+  let file, prof; try { file = JSON.parse(sv.data); prof = file.data['riftline.profile']; } catch (e) { return { ok: false, reset: [] }; }
+  const c = rvRead(prof), reset = {}, why = {}, list = [];
+  for (const q of LB_MODES) {
+    const R = c.ranks[q], qb = c.badQ[q] || [];
+    if (!u.trusted) {
+      if (c.bad.length && (R || qb.length)) { reset[q] = 1; why[q] = c.bad.concat(qb).join('; '); continue; }
+      if (qb.length) { reset[q] = 1; why[q] = qb.join('; '); continue; }
+    }
+    if (!R) continue;                                                                    // unranked in this save: the last entry stays
+    // progress check: a rise since the last verified entry needs that many ranked games in between. Only along the same
+    // save lineage: a save with fewer ranked games than the last entry is an older/other device's save, which just rebaselines.
+    const prev = LB.db ? (await LB.pool.query('select idx, rr, games from rl_lb where pid = $1 and mode = $2', [u.pid, q])).rows[0] : LB.mem.get(u.pid + q);
+    if (!u.trusted && prev && +prev.games >= 0 && c.games >= +prev.games) {
+      const gained = rvScore(R) - rvScore({ idx: +prev.idx, rr: +prev.rr });
+      if (gained > RV.PER_GAME * (c.games - +prev.games)) { reset[q] = 1; why[q] = 'rank rose by more than ' + (c.games - +prev.games) + ' ranked games allow'; continue; }
+    }
+    list.push([q, R]);
+  }
+  const rq = Object.keys(reset);
+  if (opt.paused) for (const [q, R] of list) await lbSave(u.pid, q, { n: u.name, i: R.idx, r: R.rr, k: R.peak, lv: c.lv, g: c.games });
+  if (opt.dry) return { ok: !rq.length, reset: opt.paused ? [] : rq, why };
+  for (const [q, R] of list) await lbSave(u.pid, q, { n: u.name, i: R.idx, r: R.rr, k: R.peak, lv: c.lv, g: c.games });
+  if (!rq.length) return { ok: true, reset: [] };
+  const reason = rq.map(q => (q === 'rq' ? 'Quick' : 'Standard') + ': ' + why[q]).join(' | ');
+  await quarantine(u.uid, sv.data, reason);                                             // fail-safe: keep the original first
+  // rewrite the cloud save: failed ranks → Iron 1 / 0 RR, credits + Flux + skins wiped, impossible career stats corrected
+  for (const q of rq) prof.ranks[q] = IRON();
+  prof.wallet = { prism: 0, flux: 0 }; prof.owned = {}; prof.equipped = {};
+  if (c.bad.length && prof.stats) rvFixStats(prof.stats);
+  file.data['riftline.profile'] = prof; file.sha256 = sha(JSON.stringify(file.data)); file.note = 'Riftline cloud save (reset by the leaderboard check)';
+  await savePut(u.uid, JSON.stringify(file), file.sha256, Math.max(Date.now(), sv.at + 1));
+  for (const q of rq) { await lbSave(u.pid, q, { n: u.name, i: 0, r: 0, k: 0, lv: c.lv, g: c.games }); await lbFlag(u.pid, q, 'reset to Iron 1: ' + why[q]); }
+  console.log('leaderboard: RESET', u.name, '-', reason, '(original kept: restore it from /admin if this was a mistake)');
+  return { ok: false, reset: rq, why };
+}
+async function quarantine(uid, data, why) {
+  if (LB.db) await LB.pool.query('insert into rl_quarantine (uid, at, why, data) values ($1,$2,$3,$4)', [uid, Date.now(), why, data]);
+  else (A.quar = A.quar || []).push({ id: (A.quar.length + 1), uid, at: Date.now(), why, data, restored: false });
+}
+// once at start-up: check every stored save, so invalid ones are reset straight away rather than on their next upload.
+// Circuit breaker: a dry run first; if it would reset more than 3 accounts AND more than 15% of them, nothing is reset.
+async function lbSweep() {
+  if (!LB.db) return;
+  const users = (await LB.pool.query('select u.* from rl_users u join rl_saves s on s.uid = u.uid')).rows, bad = [];
+  for (const u of users) { try { const v = await lbFromSave(u, { dry: true }); if (v.reset.length) bad.push(u); } catch (e) { console.log('leaderboard sweep:', u.name, e.message); } }
+  if (bad.length > 3 && bad.length > users.length * 0.15) {
+    LB.breaker = { at: Date.now(), n: bad.length, of: users.length, names: bad.map(u => u.name) };
+    console.log('leaderboard: SWEEP STOPPED - ' + bad.length + ' of ' + users.length + ' saves would be reset, which looks like a bug, not cheating. Nobody was reset. Review on /admin.');
+    return;
+  }
+  for (const u of bad) { try { await lbFromSave(u); } catch (e) { console.log('leaderboard sweep:', u.name, e.message); } }
+  for (const u of users) if (!bad.includes(u)) { try { await lbFromSave(u); } catch (e) { } }
+  console.log('leaderboard: verified ' + users.length + ' saves, reset ' + bad.length);
+}
+async function lbFlag(pid, mode, why) {
+  if (LB.db) await LB.pool.query('update rl_lb set flag = $3 where pid = $1 and mode = $2', [pid, mode, why]);
+  else { const e = LB.mem.get(pid + mode); if (e) e.flag = why; }
+}
 async function lbSave(pid, mode, e) {
   if (e == null) { if (LB.db) await LB.pool.query('delete from rl_lb where pid = $1 and mode = $2', [pid, mode]); LB.mem.delete(pid + mode); return; }
-  if (LB.db) await LB.pool.query(`insert into rl_lb (pid, mode, name, idx, rr, peak, lv, updated) values ($1,$2,$3,$4,$5,$6,$7,$8)
-    on conflict (pid, mode) do update set name = excluded.name, idx = excluded.idx, rr = excluded.rr, peak = excluded.peak, lv = excluded.lv, updated = excluded.updated`, [pid, mode, e.n, e.i, e.r, e.k, e.lv, Date.now()]);
-  else LB.mem.set(pid + mode, Object.assign({ pid, mode, t: Date.now() }, e));
+  if (LB.db) await LB.pool.query(`insert into rl_lb (pid, mode, name, idx, rr, peak, lv, updated, games, flag) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'')
+    on conflict (pid, mode) do update set name = excluded.name, idx = excluded.idx, rr = excluded.rr, peak = excluded.peak, lv = excluded.lv, updated = excluded.updated, games = excluded.games, flag = case when rl_lb.idx = excluded.idx and rl_lb.rr = excluded.rr then rl_lb.flag else '' end`, [pid, mode, e.n, e.i, e.r, e.k, e.lv, Date.now(), e.g == null ? -1 : e.g]);
+  else { const p = LB.mem.get(pid + mode); LB.mem.set(pid + mode, Object.assign({ pid, mode, t: Date.now(), idx: e.i, rr: e.r, games: e.g == null ? -1 : e.g, flag: p && p.idx === e.i && p.rr === e.r ? p.flag || '' : '' }, e)); }   // a reset note stays until the rank moves
 }
 async function lbTop(mode, me) {
   let rows, total, mine = null;
   if (LB.db) {
     rows = (await LB.pool.query('select pid, name as n, idx as i, rr as r, peak as k, lv from rl_lb where mode = $1 order by idx desc, rr desc, updated asc limit $2', [mode, LB_TOP])).rows;
     total = +(await LB.pool.query('select count(*) from rl_lb where mode = $1', [mode])).rows[0].count;
-    if (me) { const m = (await LB.pool.query('select name as n, idx as i, rr as r, peak as k, lv, updated from rl_lb where pid = $1 and mode = $2', [me, mode])).rows[0];
-      if (m) { const ahead = +(await LB.pool.query('select count(*) from rl_lb where mode = $1 and (idx > $2 or (idx = $2 and rr > $3) or (idx = $2 and rr = $3 and updated < $4))', [mode, m.i, m.r, m.updated])).rows[0].count; mine = { pos: ahead + 1, n: m.n, i: m.i, r: m.r, k: m.k, lv: m.lv }; } }
+    if (me) { const m = (await LB.pool.query('select name as n, idx as i, rr as r, peak as k, lv, updated, flag from rl_lb where pid = $1 and mode = $2', [me, mode])).rows[0];
+      if (m) { const ahead = +(await LB.pool.query('select count(*) from rl_lb where mode = $1 and (idx > $2 or (idx = $2 and rr > $3) or (idx = $2 and rr = $3 and updated < $4))', [mode, m.i, m.r, m.updated])).rows[0].count; mine = { pos: ahead + 1, n: m.n, i: m.i, r: m.r, k: m.k, lv: m.lv, flag: m.flag || '' }; } }
   } else {
-    const all = [...LB.mem.values()].filter(e => e.mode === mode).sort((a, b) => b.i - a.i || b.r - a.r || a.t - b.t);
+    const all = [...LB.mem.values()].filter(e => e.mode === mode).map(e => Object.assign(e, { i: e.idx, r: e.rr })).sort((a, b) => b.i - a.i || b.r - a.r || a.t - b.t);
     total = all.length; rows = all.slice(0, LB_TOP);
-    const at = me ? all.findIndex(e => e.pid === me) : -1; if (at >= 0) { const m = all[at]; mine = { pos: at + 1, n: m.n, i: m.i, r: m.r, k: m.k, lv: m.lv }; }
+    const at = me ? all.findIndex(e => e.pid === me) : -1; if (at >= 0) { const m = all[at]; mine = { pos: at + 1, n: m.n, i: m.i, r: m.r, k: m.k, lv: m.lv, flag: m.flag || '' }; }
   }
   return { rows: rows.map((e, x) => ({ pos: x + 1, n: e.n, i: e.i, r: e.r, k: e.k, lv: e.lv, me: !!me && e.pid === me })), me: mine, total, persistent: LB.db };
 }
@@ -88,17 +204,11 @@ async function lbRoute(req, res, url) {
     if (url === '/lb/submit' && req.method === 'POST') {
       const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
       const now = Date.now(), h = (LB.hits.get(ip) || []).filter(t => now - t < 60000); if (h.length >= 20) return json(res, 429, { err: 'slow down' }); h.push(now); LB.hits.set(ip, h);
-      const b = JSON.parse(await readBody(req, 4096) || '{}'), u = await authed(req);
+      await readBody(req, 4096); const u = await authed(req);
       if (!u) return json(res, 401, { err: 'Sign in to appear on the leaderboard' });
       if (LB.pool && !LB.db) return json(res, 503, { err: 'database waking up, try again shortly' });   // never write to throwaway memory when a database is configured
-      const pid = u.pid, name = u.name, lv = int(b.lv, 1, 1000, 1);
-      for (const mode of LB_MODES) {
-        const r = b[mode]; if (r === undefined) continue;
-        const i = int(r && r.i, -1, RANK_TOP, -1);   // -1 = unranked / still in placements: keeps any entry already listed
-        if (i < 0) continue;
-        await lbSave(pid, mode, { n: name, i, r: int(r.r, 0, 99999, 0), k: Math.max(i, int(r.k, 0, RANK_TOP, i)), lv });
-      }
-      return json(res, 200, { pid });
+      const r = await lbFromSave(u);   // ranks come only from the account's cloud save, after the career checks
+      return json(res, 200, { pid: u.pid, reset: r.reset, why: r.why });
     }
     if (url === '/lb' && req.method === 'GET') {
       const q = new URL(req.url, 'http://x').searchParams, mode = LB_MODES.includes(q.get('mode')) ? q.get('mode') : 'rq';
@@ -208,7 +318,8 @@ async function acctRoute(req, res, url) {
       if (cur && !force && base !== cur.at) return json(res, 409, { err: 'The cloud save changed on another device', at: cur.at, sha: cur.sha });
       const f = JSON.parse(b.data), at = Math.max(Date.now(), cur ? cur.at + 1 : 0);
       await savePut(u.uid, b.data, f.sha256, at);
-      return json(res, 200, { at, sha: f.sha256 });
+      let v = { reset: [] }; try { v = await lbFromSave(u); } catch (e) { console.log('leaderboard:', e.message); }
+      return json(res, 200, { at, sha: f.sha256, reset: v.reset, why: v.why });   // reset: the device pulls the corrected save next
     }
   } catch (e) { console.log('accounts:', e.message); return json(res, 500, { err: 'The account service had a problem. Try again.' }); }
   json(res, 404, { err: 'not found' });
@@ -345,10 +456,73 @@ setInterval(() => {
   if (LB.db) LB.pool.query('delete from rl_sessions where seen < $1', [now - SESSION_DAYS * 864e5]).catch(() => { });
 }, 3600000);
 
+
+// ------------------------------------------------------------ ADMIN: review leaderboard resets (fail-safe for real players)
+// Set ADMIN_KEY on Render (Environment tab) to a long random password, then open https://<your-app>.onrender.com/admin.
+// Without ADMIN_KEY the page is switched off.
+const ADMIN_PAGE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Riftline admin</title>
+<style>body{font:14px system-ui,sans-serif;background:#0f1923;color:#ece8e1;margin:0;padding:24px;max-width:1000px}h1{font-size:20px;margin:0 0 4px}p{color:#8fa0ad}
+input,button{font:inherit;padding:7px 10px;border-radius:6px;border:1px solid #2c3d4b;background:#16232e;color:#ece8e1}button{cursor:pointer}button.go{background:#ff4655;border-color:#ff4655}
+table{border-collapse:collapse;width:100%;margin-top:14px}td,th{border-bottom:1px solid #22323f;padding:8px 6px;text-align:left;vertical-align:top}th{color:#8fa0ad;font-weight:500}
+.warn{background:#3a2412;border:1px solid #a8641c;padding:10px 12px;border-radius:8px;margin:12px 0}.ok{color:#5fd39a}.dim{color:#6f8593}small{color:#8fa0ad}</style>
+<h1>Riftline · leaderboard resets</h1><p>Accounts reset by the career check. Restoring puts their original save back (rank, credits, Flux, skins) and marks them trusted so they're never checked again.</p>
+<div><input id="k" type="password" placeholder="Admin key" size="30"> <button class="go" onclick="load()">Open</button> <input id="u" placeholder="username"> <button onclick="act('check',{user:u.value})">Check</button> <button onclick="act('trust',{user:u.value})">Trust</button> <button onclick="act('untrust',{user:u.value})">Untrust</button></div>
+<div id="out"></div><script>
+const k=document.getElementById('k'),u=document.getElementById('u'),out=document.getElementById('out');k.value=sessionStorage.getItem('rlak')||'';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(a,b){const r=await fetch('admin/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({key:k.value,act:a},b||{}))});const j=await r.json().catch(()=>({err:'bad reply'}));if(!r.ok)throw new Error(j.err||r.status);return j}
+async function act(a,b){try{const j=await api(a,b);if(j.msg)alert(j.msg);load()}catch(e){alert(e.message)}}
+async function load(){sessionStorage.setItem('rlak',k.value);try{const j=await api('list');let h='';
+if(j.breaker)h+='<div class="warn"><b>Safety stop:</b> at start-up '+j.breaker.n+' of '+j.breaker.of+' saves failed the check. That is too many to be cheaters, so <b>nobody was reset</b> and resets are paused. Accounts: '+esc(j.breaker.names.join(', '))+'<br><br><button onclick="act(\'resume\')">I checked them: apply the resets</button> <button onclick="act(\'dismiss\')">Keep resets paused, hide this</button></div>';
+h+='<table><tr><th>When</th><th>Player</th><th>Why</th><th></th></tr>'+(j.rows.length?j.rows.map(r=>'<tr><td><small>'+new Date(r.at).toLocaleString()+'</small></td><td><b>'+esc(r.name)+'</b>'+(r.trusted?' <small class="ok">trusted</small>':'')+'</td><td><small>'+esc(r.why)+'</small></td><td>'+(r.restored?'<span class="ok">restored</span>':'<button class="go" onclick="act(\'restore\',{id:'+r.id+'})">Restore</button>')+'</td></tr>').join(''):'<tr><td colspan=4 class="dim">No resets yet.</td></tr>')+'</table>';
+h+='<p>Trusted accounts: '+(j.trusted.length?esc(j.trusted.join(', ')):'<span class="dim">none</span>')+'</p>';out.innerHTML=h}catch(e){out.innerHTML='<p class="warn">'+esc(e.message)+'</p>'}}
+if(k.value)load();</script>`;
+const ADM = { hits: new Map() };
+function adminOk(key) {
+  const want = process.env.ADMIN_KEY || ''; if (want.length < 8 || typeof key !== 'string') return false;
+  return crypto.timingSafeEqual(Buffer.from(sha(want)), Buffer.from(sha(key)));
+}
+async function setTrusted(uid, on) { if (LB.db) await LB.pool.query('update rl_users set trusted = $2 where uid = $1', [uid, !!on]); else { const x = A.users.get(uid); if (x) x.trusted = !!on; } }
+async function adminRoute(req, res, url) {
+  if (url === '/admin' && req.method === 'GET') { if (!process.env.ADMIN_KEY) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Admin page is off: set ADMIN_KEY on the server to turn it on.'); } res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(ADMIN_PAGE); }
+  if (url !== '/admin/api' || req.method !== 'POST') return json(res, 404, { err: 'not found' });
+  try {
+    const ip = ipOf(req); if (limited(ADM.hits, ip, 30, 60000)) return json(res, 429, { err: 'slow down' });
+    const b = JSON.parse(await readBody(req, 4096) || '{}');
+    if (!adminOk(b.key)) return json(res, 403, { err: process.env.ADMIN_KEY ? 'Wrong admin key' : 'Set ADMIN_KEY on the server first' });
+    if (LB.pool && !LB.db) return json(res, 503, { err: 'database waking up' });
+    const byName = async n => { const x = await userByName(n); if (!x) throw Object.assign(new Error('No account called ' + n), { code: 404 }); return x; };
+    if (b.act === 'list') {
+      let rows, trusted;
+      if (LB.db) { rows = (await LB.pool.query('select q.id, q.at, q.why, q.restored, u.name, u.trusted from rl_quarantine q join rl_users u on u.uid = q.uid order by q.at desc limit 300')).rows.map(r => Object.assign(r, { at: +r.at })); trusted = (await LB.pool.query('select name from rl_users where trusted order by name')).rows.map(r => r.name); }
+      else { rows = (A.quar || []).slice().reverse().map(q => { const x = A.users.get(q.uid) || {}; return { id: q.id, at: q.at, why: q.why, restored: q.restored, name: x.name, trusted: !!x.trusted }; }); trusted = [...A.users.values()].filter(x => x.trusted).map(x => x.name); }
+      return json(res, 200, { rows, trusted, breaker: LB.breaker && !LB.breaker.hidden ? LB.breaker : null });
+    }
+    if (b.act === 'restore') {
+      const q = LB.db ? (await LB.pool.query('select * from rl_quarantine where id = $1', [+b.id])).rows[0] : (A.quar || []).find(x => x.id === +b.id);
+      if (!q) return json(res, 404, { err: 'not found' }); if (q.restored) return json(res, 200, { msg: 'Already restored' });
+      const u = await userById(q.uid); await setTrusted(q.uid, true); u.trusted = true;
+      const cur = await saveMeta(q.uid), f = JSON.parse(q.data); f.note = 'Riftline cloud save (restored)';
+      const text = JSON.stringify(f); await savePut(q.uid, text, f.sha256, Math.max(Date.now(), cur ? cur.at + 1 : 0));   // newer "at": the player's devices pull it
+      if (LB.db) await LB.pool.query('update rl_quarantine set restored = true where id = $1', [q.id]); else q.restored = true;
+      for (const m of LB_MODES) await lbFlag(u.pid, m, '');
+      await lbFromSave(u, { force: true });
+      console.log('admin: restored', u.name);
+      return json(res, 200, { msg: 'Restored ' + u.name + '’s original save and marked them trusted. Their game picks it up the next time it opens.' });
+    }
+    if (b.act === 'trust' || b.act === 'untrust') { const u = await byName(b.user); await setTrusted(u.uid, b.act === 'trust'); return json(res, 200, { msg: (b.act === 'trust' ? 'Trusted ' : 'No longer trusted: ') + u.name }); }
+    if (b.act === 'check') { const u = await byName(b.user); const v = await lbFromSave(Object.assign({}, u, { trusted: false }), { dry: true, force: true }); return json(res, 200, { msg: v.reset.length ? u.name + ' would be reset: ' + v.reset.map(q => why(q)).join(' | ') : u.name + ' passes every check' + (u.trusted ? ' (and is trusted)' : '') }); function why(q) { return (q === 'rq' ? 'Quick' : 'Standard') + ': ' + v.why[q]; } }
+    if (b.act === 'resume') { if (!LB.breaker) return json(res, 200, { msg: 'Nothing paused' }); const names = LB.breaker.names; LB.breaker = null; let n = 0; for (const nm of names) { const u = await userByName(nm); if (u) { const v = await lbFromSave(u); if (v.reset.length) n++; } } return json(res, 200, { msg: 'Resets applied to ' + n + ' account(s). Their original saves are listed here if you need to restore one.' }); }
+    if (b.act === 'dismiss') { if (LB.breaker) LB.breaker.hidden = true; return json(res, 200, { msg: 'Resets stay paused until the server restarts.' }); }
+    return json(res, 400, { err: 'unknown action' });
+  } catch (e) { if (e.code === 404) return json(res, 404, { err: e.message }); console.log('admin:', e.message); return json(res, 500, { err: 'admin error' }); }
+}
+
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent((req.url || '/').split('?')[0]);
   if (url === '/lb' || url === '/lb/submit') { lbRoute(req, res, url); return; }
   if ((url.startsWith('/acct/') || url === '/friends' || url.startsWith('/friends/')) && LB.pool && !LB.db) { json(res, 503, { err: 'The database is waking up — try again in a few seconds' }); return; }   // never keep accounts in throwaway memory
+  if (url === '/admin' || url.startsWith('/admin/')) { adminRoute(req, res, url); return; }
   if (url.startsWith('/acct/')) { acctRoute(req, res, url); return; }
   if (url === '/friends' || url.startsWith('/friends/')) { friendsRoute(req, res, url); return; }
   if (url === '/rl-relay.json') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end('{"relay":true,"rooms":true,"lb":true,"acct":true,"friends":true}'); return; }
