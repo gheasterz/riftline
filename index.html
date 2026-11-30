@@ -19745,7 +19745,7 @@ function guestAct(P, a) {
 //  • Whatever that replaces on the device is kept as a backup you can restore from Account.
 //  • Import save keeps working: an imported save becomes the new cloud save.
 const Cloud = {
-  auth: null, meta: null, busy: false, pendingFix: false, lastAt: 0, err: '',
+  auth: null, meta: null, busy: false, pendingFix: false, lastAt: 0, err: '', synced: false,   // synced: this device's save matches the account's (only then may it post ranks)
   get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } },
   set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } },
   on() { return !!(Net.relay && this.auth && this.auth.tok); },
@@ -19781,16 +19781,18 @@ const Cloud = {
   async reconcile() {
     if (!this.on() || this.busy || SaveImport._locked) return;
     if (this.inMatch()) { this.pendingFix = true; return; }
-    this.busy = true; this.pendingFix = false;
+    this.busy = true; this.pendingFix = false; this.synced = false;
     try {
       const me = await this.api('acct/me'); this.meta = me; this.auth.pid = me.pid; this.set('rlmp.auth', this.auth);
       const srv = me.save, loc = await this.local(), sp = this.syncPt();
       if (!srv) await this.upload(loc, 0, true);                                   // first sign-in: this browser's save goes into the account
       else if (srv.sha === loc.sha) this.mark(srv.at, srv.sha);                   // already the same
       else if (sp && sp.at === srv.at) await this.upload(loc, srv.at);            // only this device changed since it last synced (played, imported)
-      else await this.pull(loc);                                                  // otherwise the account's last save wins (device copy kept as a backup)
-    } catch (e) { this.err = e.message; Net.renderAccount(); }
+      else { await this.pull(loc); this.busy = false; return; }                   // otherwise the account's last save wins (device copy kept as a backup; the page reloads)
+      this.synced = true;
+    } catch (e) { this.err = e.message; if (e.status === 503 || !e.status) this.pendingFix = true; Net.renderAccount(); }   // server/database waking: the 20 s tick tries again
     this.busy = false;
+    if (this.synced) Net.lbSubmit();
   },
   async upload(loc, base, force) {
     try { const r = await this.api('acct/save', 'PUT', { data: loc.text, base, force: !!force }); this.mark(r.at, r.sha); }
@@ -19815,7 +19817,7 @@ const Cloud = {
     catch (e) { this.err = e.message; }
     this.busy = false;
   },
-  signedOut(msg) { this.auth = null; this.meta = null; this._started = false; this.set('rlmp.auth', null); Net.renderAccount(); if (msg) try { UI.toast(msg, 'enemy'); } catch (e) { } if (Net.tab === 'lb') Net.lbLoad(); },
+  signedOut(msg) { this.auth = null; this.meta = null; this._started = false; this.synced = false; this.set('rlmp.auth', null); Net.renderAccount(); if (msg) try { UI.toast(msg, 'enemy'); } catch (e) { } if (Net.tab === 'lb') Net.lbLoad(); },
   async signIn(kind, f) {
     const r = await this.api('acct/' + kind, 'POST', f);
     this.auth = { tok: r.token, name: r.user.name, pid: r.pid }; this.set('rlmp.auth', this.auth);
@@ -20223,7 +20225,9 @@ Object.assign(Net, {
     const o = { name: this.cleanName(this.name()), lv: a.lv }; for (const q of this.RKEYS) o[q] = { i: a[q].i, r: a[q].r, k: Math.max(pk[q] | 0, a[q].i) }; return o;
   },
   lbSubmit(force) {
-    if (!Cloud.on()) return Promise.resolve();
+    // only a device whose save already matches the account posts ranks: a stale or brand-new browser would otherwise
+    // overwrite (or wipe) the account's leaderboard entry in the moment before its cloud save loads
+    if (!Cloud.on() || !Cloud.synced || Cloud.busy || Cloud.pendingFix) return Promise.resolve();
     const p = this.lbPayload(), sig = Cloud.auth.name + JSON.stringify(p);
     if (!force && sig === this._lbSent) return Promise.resolve();
     this._lbSent = sig;

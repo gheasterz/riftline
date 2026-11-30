@@ -40,8 +40,10 @@ function listRooms() {
 const LB = { pool: null, db: false, mem: new Map(), hits: new Map() };
 const LB_MODES = ['rq', 'rs'], LB_TOP = 100, RANK_TOP = 24;   // one board per ranked queue; every map pool shares the rank
 if (process.env.DATABASE_URL && pg) {
-  LB.pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 3, idleTimeoutMillis: 10000 });
+  LB.pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 3, idleTimeoutMillis: 10000, connectionTimeoutMillis: 15000 });
   LB.pool.on('error', e => console.log('leaderboard db:', e.message));
+}
+function initTables() {
   LB.pool.query(`create table if not exists rl_lb (pid text not null, mode text not null, name text not null, idx int not null, rr int not null, peak int not null, lv int not null default 1, updated bigint not null, primary key (pid, mode));
     create table if not exists rl_users (uid text primary key, uname text unique not null, name text not null, pass text not null, rec text not null, pid text not null, created bigint not null);
     create table if not exists rl_sessions (tok text primary key, uid text not null, created bigint not null, seen bigint not null);
@@ -51,8 +53,12 @@ if (process.env.DATABASE_URL && pg) {
     alter table rl_users add column if not exists seen bigint not null default 0;
     delete from rl_lb where pid not in (select pid from rl_users);
     delete from rl_lb where mode not in ('rq', 'rs');`)   // entries from before accounts are dropped: one entry per account from now on
-    .then(() => { LB.db = true; console.log('leaderboard: database ready'); console.log('accounts: database ready'); }).catch(e => console.log('leaderboard: database error, using memory:', e.message));
-} else console.log(process.env.DATABASE_URL ? 'leaderboard: run npm install (pg missing), using memory' : 'leaderboard: no DATABASE_URL, using memory');
+    .then(() => { LB.db = true; console.log('leaderboard: database ready'); console.log('accounts: database ready'); }).catch(e => { console.log('database not reachable yet, retrying in 5 s:', e.message); setTimeout(dbInit, 5000); });
+}
+// a sleeping Neon database can take a few seconds to wake: keep retrying instead of silently falling back to memory
+function dbInit() { LB.pool.query('select 1').then(() => initTables(), e => { console.log('database still waking:', e.message); setTimeout(dbInit, 5000); }); }
+if (LB.pool) initTables();
+if (!LB.pool) console.log(process.env.DATABASE_URL ? 'leaderboard: run npm install (pg missing), using memory' : 'leaderboard: no DATABASE_URL, using memory');
 async function lbSave(pid, mode, e) {
   if (e == null) { if (LB.db) await LB.pool.query('delete from rl_lb where pid = $1 and mode = $2', [pid, mode]); LB.mem.delete(pid + mode); return; }
   if (LB.db) await LB.pool.query(`insert into rl_lb (pid, mode, name, idx, rr, peak, lv, updated) values ($1,$2,$3,$4,$5,$6,$7,$8)
@@ -84,11 +90,13 @@ async function lbRoute(req, res, url) {
       const now = Date.now(), h = (LB.hits.get(ip) || []).filter(t => now - t < 60000); if (h.length >= 20) return json(res, 429, { err: 'slow down' }); h.push(now); LB.hits.set(ip, h);
       const b = JSON.parse(await readBody(req, 4096) || '{}'), u = await authed(req);
       if (!u) return json(res, 401, { err: 'Sign in to appear on the leaderboard' });
+      if (LB.pool && !LB.db) return json(res, 503, { err: 'database waking up, try again shortly' });   // never write to throwaway memory when a database is configured
       const pid = u.pid, name = u.name, lv = int(b.lv, 1, 1000, 1);
       for (const mode of LB_MODES) {
         const r = b[mode]; if (r === undefined) continue;
-        const i = int(r && r.i, -1, RANK_TOP, -1);   // -1 = unranked / still in placements: not listed
-        await lbSave(pid, mode, i < 0 ? null : { n: name, i, r: int(r.r, 0, 99999, 0), k: Math.max(i, int(r.k, 0, RANK_TOP, i)), lv });
+        const i = int(r && r.i, -1, RANK_TOP, -1);   // -1 = unranked / still in placements: keeps any entry already listed
+        if (i < 0) continue;
+        await lbSave(pid, mode, { n: name, i, r: int(r.r, 0, 99999, 0), k: Math.max(i, int(r.k, 0, RANK_TOP, i)), lv });
       }
       return json(res, 200, { pid });
     }
@@ -340,6 +348,7 @@ setInterval(() => {
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent((req.url || '/').split('?')[0]);
   if (url === '/lb' || url === '/lb/submit') { lbRoute(req, res, url); return; }
+  if ((url.startsWith('/acct/') || url === '/friends' || url.startsWith('/friends/')) && LB.pool && !LB.db) { json(res, 503, { err: 'The database is waking up — try again in a few seconds' }); return; }   // never keep accounts in throwaway memory
   if (url.startsWith('/acct/')) { acctRoute(req, res, url); return; }
   if (url === '/friends' || url.startsWith('/friends/')) { friendsRoute(req, res, url); return; }
   if (url === '/rl-relay.json') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end('{"relay":true,"rooms":true,"lb":true,"acct":true,"friends":true}'); return; }
