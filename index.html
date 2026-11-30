@@ -10843,12 +10843,21 @@ const Lanes = {
     this.stats.stageSets = (this.stats.stageSets || 0) + 1;
     return (this._stages[key] = out);
   },
+  // v47: where on that stage a bot waits — a ring 2.4 m apart around the stage point, so a group fans out instead of stacking
+  RING: [[0, 0], [2.4, 0], [-2.4, 0], [0, 2.4], [0, -2.4], [2.4, 2.4], [-2.4, -2.4], [2.4, -2.4], [-2.4, 2.4]],
+  stageSpot(plan, ag, st) {
+    const p = cpos(st.p), k = (ag.ai.stageSlot || 0) % this.RING.length, o = this.RING[k];
+    const q = p.clone(); q.x += o[0]; q.z += o[1];
+    if (k && World.walkLine(p.x, p.z, q.x, q.z, 0.45, p.y)) { Abil.snapWalk(q); return q; }
+    for (let j = 1; j < this.RING.length; j++) { const o2 = this.RING[(k + j) % this.RING.length]; if (!o2[0] && !o2[1]) continue; const r = p.clone(); r.x += o2[0] * 0.75; r.z += o2[1] * 0.75; if (World.walkLine(p.x, p.z, r.x, r.z, 0.45, p.y)) { Abil.snapWalk(r); return r; } }
+    return p;
+  },
   // the stage this bot takes on a one-site hit: least crowded, nearest first; cached per bot per plan
   stageFor(plan, ag) {
     const ai = ag.ai, key = plan.site + ':' + (plan.setAt || 0); if (ai.stageKey === key && plan.stages[ai.stageIdx]) return plan.stages[ai.stageIdx];
     if (plan.stageKey !== key) { plan.stageKey = key; plan.stageLoad = new Array(plan.stages.length).fill(0); }
     let bi = 0, bs = 1e9; for (let i = 0; i < plan.stages.length; i++) { const s = plan.stageLoad[i] * 30 + ag.pos.distanceTo(cpos(plan.stages[i].p)); if (s < bs) { bs = s; bi = i; } }
-    plan.stageLoad[bi]++; ai.stageKey = key; ai.stageIdx = bi; return plan.stages[bi];
+    ai.stageSlot = plan.stageLoad[bi]++; ai.stageKey = key; ai.stageIdx = bi; return plan.stages[bi];
   },
   // telemetry: attacker bot-seconds before the plant, and how many of them were in mid
   track(dt) {
@@ -10906,7 +10915,7 @@ DIFF.forEach((d, i) => Object.assign(d, DIFF_V29[i]));
 const cpos = (c, out) => World.center(c[0], c[1], out || new V3(), c[3]);   // c[3] = 1: the deck level of a two-level cell (Vertical pool)
 
 const Bots = {
-  intel: {},
+  intel: {}, SPACE: 2.6, stats: {},
   init(ag) {
     ag.ai = {
       path: null, pi: 0, pathGoal: null, repathT: 0, seen: new Map(), target: null, acquireT: 0, aimHead: false,
@@ -11033,7 +11042,23 @@ const Bots = {
       }
     }
     if (!ag.grounded && G.time < (ai.cjT || 0)) ag.input.crouch = true;
-    const dx = tgt.x - ag.pos.x, dz = tgt.z - ag.pos.z, L = Math.hypot(dx, dz) || 1, mx = dx / L, mz = dz / L;
+    const dx = tgt.x - ag.pos.x, dz = tgt.z - ag.pos.z, L = Math.hypot(dx, dz) || 1; let mx = dx / L, mz = dz / L;
+    // v47 spacing on the move: teammates closer than SPACE metres push this bot sideways (never backwards, never into a
+    // wall), and one bunched right in front makes it ease off to a walk so a gap opens instead of a conga line
+    if (!ai.target && !ag.zip && dist > 1.6) {
+      const R = this.SPACE; let sx = 0, sz = 0, ahead = false;
+      for (const a of G.agents) {
+        if (a === ag || !a.alive || a.team !== ag.team) continue;
+        const ox = ag.pos.x - a.pos.x, oz = ag.pos.z - a.pos.z, d = Math.hypot(ox, oz); if (d > R || d < 0.01 || Math.abs(a.pos.y - ag.pos.y) > 1.5) continue;
+        const w = (R - d) / R; sx += ox / d * w; sz += oz / d * w;
+        if (d < R * 0.8 && (-ox * mx - oz * mz) / d > 0.75 && (!a.ai || a.ai.moveDir && a.ai.moveDir.x * mx + a.ai.moveDir.z * mz > 0.3)) ahead = true;
+      }
+      if (sx || sz) {
+        const px = -mz, pz = mx, lat = (sx * px + sz * pz) * 1.4, nx = mx + px * lat, nz = mz + pz * lat, nl = Math.hypot(nx, nz) || 1;
+        if (World.walkLine(ag.pos.x, ag.pos.z, ag.pos.x + nx / nl * 1.2, ag.pos.z + nz / nl * 1.2, 0.45, ag.pos.y)) { mx = nx / nl; mz = nz / nl; this.stats.spaced = (this.stats.spaced || 0) + 1; }
+      }
+      if (ahead && !ag.input.walk) { ag.input.walk = true; ai.gapT = G.time; }
+    }
     const fx = -Math.sin(ag.yaw), fz = -Math.cos(ag.yaw), rx = Math.cos(ag.yaw), rz = -Math.sin(ag.yaw);
     ag.input.f = mx * fx + mz * fz; ag.input.r = mx * rx + mz * rz;
     ai.moveDir = ai.moveDir || new V3(); ai.moveDir.set(mx, 0, mz);
@@ -11922,7 +11947,8 @@ const Brain = {
         if (ag === plan.anchor && plan.phase === 'exec') { const fl = ai.flank || this.flankWatch(plan, ag); if (fl) { if (Bots.moveTo(ag, fl.pos, { tol: 1.5 })) this.holdAngle(ag, dt, fl.look); else Bots.faceMove(ag, dt); return; } }
         const one = plan.oneSite && plan.stages && plan.stages.length ? Lanes.stageFor(plan, ag) : null;   // v46: one-site hits stage off mid
         const ci = one ? 0 : Lanes.choke(plan, ag, S);   // spread across every entrance of the target site
-        const st = one ? one.p : S.stage[ci % S.stage.length] || S.center, p = cpos(st); p.x += ((ai.slotIdx || ag.uid) % 3 - 1) * 1.2; p.z += ((((ai.slotIdx || ag.uid) / 3) | 0) % 2 - 0.5) * 1.2; Abil.snapWalk(p);
+        let p; if (one) p = ai.stageSpotKey === ai.stageKey && ai.stageSpot ? ai.stageSpot : (ai.stageSpotKey = ai.stageKey, ai.stageSpot = Lanes.stageSpot(plan, ag, one));   // v47: fanned out round the stage
+        else { const st = S.stage[ci % S.stage.length] || S.center; p = cpos(st); p.x += ((ai.slotIdx || ag.uid) % 3 - 1) * 1.2; p.z += ((((ai.slotIdx || ag.uid) / 3) | 0) % 2 - 0.5) * 1.2; Abil.snapWalk(p); }
         if (ai.sneaky && plan.phase === 'set' && ag.pos.distanceTo(p) < 18) inp.walk = true;   // quiet approach to the stage
         if (Bots.moveTo(ag, p, { tol: 1.3 })) { this.holdAngle(ag, dt, cpos(one ? one.look : S.atkCh[ci % S.atkCh.length].c).lift(1.45)); if (ag.slot === 'charge') ag.equip(ag.bestSlot()); }
         else Bots.sliceMove(ag, dt, S);
@@ -12016,10 +12042,14 @@ const BuyStage = {
   reach(ag, goal) {
     const ai = ag.ai, key = G.mode.round + ':' + Math.round(goal.x) + ',' + Math.round(goal.z); if (ai.bsKey === key) return ai.bsPos;
     const [sx, sz] = World.cellOf(ag.pos.x, ag.pos.z), [gx, gz] = World.cellOf(goal.x, goal.z), seen = new Set([sz * GW + sx]), q = [[sx, sz]];
-    let best = [sx, sz], bd = Math.hypot(sx - gx, sz - gz);
-    for (let k = 0; k < q.length && k < 2600; k++) { const [x, z] = q[k]; const d = Math.hypot(x - gx, z - gz); if (d < bd) { bd = d; best = [x, z]; } if (!d) break;
+    // v47: teammates who already picked a spot this round keep it to themselves — no stacking at the barrier edge
+    if (this._claimRound !== G.mode.round || !this._claimT) { this._claimRound = G.mode.round; this._claimT = [[], []]; } const claims = this._claimT[ag.team] || (this._claimT[ag.team] = []);
+    const taken = (x, z) => claims.some(c => c.b !== ag && Math.hypot(c.x - x, c.z - z) < 1.6);
+    let best = [sx, sz], bd = taken(sx, sz) ? 1e9 : Math.hypot(sx - gx, sz - gz);
+    for (let k = 0; k < q.length && k < 2600; k++) { const [x, z] = q[k]; const d = Math.hypot(x - gx, z - gz); if (d < bd && !taken(x, z)) { bd = d; best = [x, z]; } if (!d && !taken(x, z)) break;
       for (const [dx, dz] of N4) { const nx = x + dx, nz = z + dz, j = nz * GW + nx; if (seen.has(j) || World.navH(nx, nz) < 0 || World.blockH(nx, nz) > 1.2) continue; seen.add(j); q.push([nx, nz]); } }
     if (bd > 0.5) this.stats.clamped++;
+    const ci = claims.findIndex(c => c.b === ag); if (ci >= 0) claims.splice(ci, 1); claims.push({ b: ag, x: best[0], z: best[1] });
     ai.bsKey = key; ai.bsPos = cpos(best); ai.bsFar = bd; return ai.bsPos;
   },
   stuck(b) { return b.ai.bsFar > 0.5 && b.ai.bsPos && b.pos.distanceTo(b.ai.bsPos) < 1.5; },
