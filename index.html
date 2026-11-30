@@ -7348,7 +7348,7 @@ const VR = {
     for (let i = 0; i < N; i++) {
       if (W.voidC[i]) continue; const x = i % GW, z = (i / GW) | 0, f = W.fy[i]; let lo = f;
       for (const [dx, dz] of N4) { const nx = x + dx, nz = z + dz; if (!W.inb(nx, nz)) continue; lo = Math.min(lo, W.fy[nz * GW + nx]); }
-      if (lo > f - 0.42) continue;
+      if (lo > f - (W.walk[i] ? 0.42 : 0.02)) continue;   // walls / props on a step still need their column filled
       const wall = VW.wall(i), col = wall ? T.walls[(x * 3 + z) % T.walls.length] : shade(stone, 0.82);
       P.box(x * CELL, z * CELL, x * CELL + CELL, z * CELL + CELL, lo - 0.12, W.walk[i] ? f - 0.48 : f + 0.06, col, (rng() - 0.5) * 0.05, true);   // walls / props have no floor slab: run the column up into them (no sky gap)
       if (!wall && W.walk[i]) P.box(x * CELL - 0.02, z * CELL - 0.02, x * CELL + CELL + 0.02, z * CELL + CELL + 0.02, f - 0.16, f - 0.02, trim, 0);   // lip trim on the edge
