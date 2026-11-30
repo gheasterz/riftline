@@ -460,7 +460,7 @@ setInterval(() => {
 // ------------------------------------------------------------ ADMIN: review leaderboard resets (fail-safe for real players)
 // Set ADMIN_KEY on Render (Environment tab) to a long random password, then open https://<your-app>.onrender.com/admin.
 // Without ADMIN_KEY the page is switched off.
-const ADMIN_PAGE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Riftline admin</title>
+const ADMIN_PAGE = String.raw`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Riftline admin</title>
 <style>body{font:14px system-ui,sans-serif;background:#0f1923;color:#ece8e1;margin:0;padding:24px;max-width:1000px}h1{font-size:20px;margin:0 0 4px}p{color:#8fa0ad}
 input,button{font:inherit;padding:7px 10px;border-radius:6px;border:1px solid #2c3d4b;background:#16232e;color:#ece8e1}button{cursor:pointer}button.go{background:#ff4655;border-color:#ff4655}
 table{border-collapse:collapse;width:100%;margin-top:14px}td,th{border-bottom:1px solid #22323f;padding:8px 6px;text-align:left;vertical-align:top}th{color:#8fa0ad;font-weight:500}
@@ -470,7 +470,7 @@ table{border-collapse:collapse;width:100%;margin-top:14px}td,th{border-bottom:1p
 <div id="out"></div><script>
 const k=document.getElementById('k'),u=document.getElementById('u'),out=document.getElementById('out');k.value=sessionStorage.getItem('rlak')||'';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-async function api(a,b){const r=await fetch('admin/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({key:k.value,act:a},b||{}))});const j=await r.json().catch(()=>({err:'bad reply'}));if(!r.ok)throw new Error(j.err||r.status);return j}
+async function api(a,b){const r=await fetch('/admin/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({key:k.value,act:a},b||{}))});const j=await r.json().catch(()=>({err:'bad reply'}));if(!r.ok)throw new Error(j.err||r.status);return j}
 async function act(a,b){try{const j=await api(a,b);if(j.msg)alert(j.msg);load()}catch(e){alert(e.message)}}
 async function load(){sessionStorage.setItem('rlak',k.value);try{const j=await api('list');let h='';
 if(j.breaker)h+='<div class="warn"><b>Safety stop:</b> at start-up '+j.breaker.n+' of '+j.breaker.of+' saves failed the check. That is too many to be cheaters, so <b>nobody was reset</b> and resets are paused. Accounts: '+esc(j.breaker.names.join(', '))+'<br><br><button onclick="act(\'resume\')">I checked them: apply the resets</button> <button onclick="act(\'dismiss\')">Keep resets paused, hide this</button></div>';
@@ -484,7 +484,7 @@ function adminOk(key) {
 }
 async function setTrusted(uid, on) { if (LB.db) await LB.pool.query('update rl_users set trusted = $2 where uid = $1', [uid, !!on]); else { const x = A.users.get(uid); if (x) x.trusted = !!on; } }
 async function adminRoute(req, res, url) {
-  if (url === '/admin' && req.method === 'GET') { if (!process.env.ADMIN_KEY) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Admin page is off: set ADMIN_KEY on the server to turn it on.'); } res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(ADMIN_PAGE); }
+  if ((url === '/admin' || url === '/admin/' || url === '/admin/index.html') && req.method === 'GET') { if (!process.env.ADMIN_KEY) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('The admin page is off. On Render: your service > Environment > Add environment variable, name ADMIN_KEY, value a long password of your choice, then Save (it redeploys). Then reload this page.'); } res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(ADMIN_PAGE); }
   if (url !== '/admin/api' || req.method !== 'POST') return json(res, 404, { err: 'not found' });
   try {
     const ip = ipOf(req); if (limited(ADM.hits, ip, 30, 60000)) return json(res, 429, { err: 'slow down' });
@@ -522,7 +522,7 @@ const server = http.createServer((req, res) => {
   const url = decodeURIComponent((req.url || '/').split('?')[0]);
   if (url === '/lb' || url === '/lb/submit') { lbRoute(req, res, url); return; }
   if ((url.startsWith('/acct/') || url === '/friends' || url.startsWith('/friends/')) && LB.pool && !LB.db) { json(res, 503, { err: 'The database is waking up — try again in a few seconds' }); return; }   // never keep accounts in throwaway memory
-  if (url === '/admin' || url.startsWith('/admin/')) { adminRoute(req, res, url); return; }
+  if (/^\/admin(\/|$)/i.test(url)) { adminRoute(req, res, url.toLowerCase()); return; }
   if (url.startsWith('/acct/')) { acctRoute(req, res, url); return; }
   if (url === '/friends' || url.startsWith('/friends/')) { friendsRoute(req, res, url); return; }
   if (url === '/rl-relay.json') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end('{"relay":true,"rooms":true,"lb":true,"acct":true,"friends":true}'); return; }
