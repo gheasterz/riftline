@@ -54,13 +54,14 @@ function initTables() {
     alter table rl_lb add column if not exists games int not null default -1;
     alter table rl_lb add column if not exists flag text not null default '';
     alter table rl_users add column if not exists trusted boolean not null default false;
+    create table if not exists rl_admin_log (id serial primary key, at bigint not null, kind text not null, text text not null);
     create table if not exists rl_quarantine (id serial primary key, uid text not null, at bigint not null, why text not null, data text not null, restored boolean not null default false);
     delete from rl_lb where pid not in (select pid from rl_users);
     delete from rl_lb where mode not in ('rq', 'rs');`)   // entries from before accounts are dropped: one entry per account from now on
-    .then(() => { LB.db = true; console.log('leaderboard: database ready'); console.log('accounts: database ready'); lbSweep().catch(e => console.log('leaderboard sweep:', e.message)); }).catch(e => { console.log('database not reachable yet, retrying in 5 s:', e.message); setTimeout(dbInit, 5000); });
+    .then(() => { LB.db = true; console.log('leaderboard: database ready'); console.log('accounts: database ready'); alogFlush().then(() => alog('server', 'Server started and connected to the database.')); lbSweep().catch(e => console.log('leaderboard sweep:', e.message)); }).catch(e => { console.log('database not reachable yet, retrying in 5 s:', e.message); setTimeout(dbInit, 5000); });
 }
 // a sleeping Neon database can take a few seconds to wake: keep retrying instead of silently falling back to memory
-function dbInit() { LB.pool.query('select 1').then(() => initTables(), e => { console.log('database still waking:', e.message); setTimeout(dbInit, 5000); }); }
+function dbInit() { if (!ALOG.waited) { ALOG.waited = 1; alog('server', 'The database was asleep when the server started; waited for it to wake up.'); } LB.pool.query('select 1').then(() => initTables(), e => { console.log('database still waking:', e.message); setTimeout(dbInit, 5000); }); }
 if (LB.pool) initTables();
 if (!LB.pool) console.log(process.env.DATABASE_URL ? 'leaderboard: run npm install (pg missing), using memory' : 'leaderboard: no DATABASE_URL, using memory');
 // ---- RANK VERIFICATION: the board only lists ranks read from the account's own cloud save, after career checks.
@@ -150,8 +151,17 @@ async function lbFromSave(u, opt) {
   await savePut(u.uid, JSON.stringify(file), file.sha256, Math.max(Date.now(), sv.at + 1));
   for (const q of rq) { await lbSave(u.pid, q, { n: u.name, i: 0, r: 0, k: 0, lv: c.lv, g: c.games }); await lbFlag(u.pid, q, 'reset to Iron 1: ' + why[q]); }
   console.log('leaderboard: RESET', u.name, '-', reason, '(original kept: restore it from /admin if this was a mistake)');
+  alog('reset', u.name + ' was reset to Iron 1 and lost credits, Flux and skins. ' + reason);
   return { ok: false, reset: rq, why };
 }
+const ALOG = { buf: [], mem: [] };
+function alog(kind, text) {
+  const e = { at: Date.now(), kind, text: String(text).slice(0, 600) };
+  if (LB.db) { LB.pool.query('insert into rl_admin_log (at, kind, text) values ($1,$2,$3)', [e.at, e.kind, e.text]).then(() => { if (Math.random() < 0.05) LB.pool.query('delete from rl_admin_log where id < (select max(id) - 1000 from rl_admin_log)').catch(() => { }); }).catch(() => { }); }
+  else if (LB.pool) ALOG.buf.push(e);                       // database still waking: written once it's ready
+  else { ALOG.mem.unshift(e); ALOG.mem.length = Math.min(ALOG.mem.length, 1000); }
+}
+async function alogFlush() { const b = ALOG.buf.splice(0); for (const e of b) await LB.pool.query('insert into rl_admin_log (at, kind, text) values ($1,$2,$3)', [e.at, e.kind, e.text]).catch(() => { }); }
 async function quarantine(uid, data, why) {
   if (LB.db) await LB.pool.query('insert into rl_quarantine (uid, at, why, data) values ($1,$2,$3,$4)', [uid, Date.now(), why, data]);
   else (A.quar = A.quar || []).push({ id: (A.quar.length + 1), uid, at: Date.now(), why, data, restored: false });
@@ -164,12 +174,14 @@ async function lbSweep() {
   for (const u of users) { try { const v = await lbFromSave(u, { dry: true }); if (v.reset.length) bad.push(u); } catch (e) { console.log('leaderboard sweep:', u.name, e.message); } }
   if (bad.length > 3 && bad.length > users.length * 0.15) {
     LB.breaker = { at: Date.now(), n: bad.length, of: users.length, names: bad.map(u => u.name) };
+    alog('safety', 'Safety stop: ' + bad.length + ' of ' + users.length + ' saves failed the start-up check at once, so nobody was reset. (' + bad.map(u => u.name).join(', ') + ')');
     console.log('leaderboard: SWEEP STOPPED - ' + bad.length + ' of ' + users.length + ' saves would be reset, which looks like a bug, not cheating. Nobody was reset. Review on /admin.');
     return;
   }
   for (const u of bad) { try { await lbFromSave(u); } catch (e) { console.log('leaderboard sweep:', u.name, e.message); } }
   for (const u of users) if (!bad.includes(u)) { try { await lbFromSave(u); } catch (e) { } }
   console.log('leaderboard: verified ' + users.length + ' saves, reset ' + bad.length);
+  alog('check', 'Start-up check: ' + users.length + ' save' + (users.length === 1 ? '' : 's') + ' checked, ' + (bad.length ? bad.length + ' reset' : 'all passed') + '.');
 }
 async function lbFlag(pid, mode, why) {
   if (LB.db) await LB.pool.query('update rl_lb set flag = $3 where pid = $1 and mode = $2', [pid, mode, why]);
@@ -461,22 +473,93 @@ setInterval(() => {
 // Set ADMIN_KEY on Render (Environment tab) to a long random password, then open https://<your-app>.onrender.com/admin.
 // Without ADMIN_KEY the page is switched off.
 const ADMIN_PAGE = String.raw`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Riftline admin</title>
-<style>body{font:14px system-ui,sans-serif;background:#0f1923;color:#ece8e1;margin:0;padding:24px;max-width:1000px}h1{font-size:20px;margin:0 0 4px}p{color:#8fa0ad}
-input,button{font:inherit;padding:7px 10px;border-radius:6px;border:1px solid #2c3d4b;background:#16232e;color:#ece8e1}button{cursor:pointer}button.go{background:#ff4655;border-color:#ff4655}
-table{border-collapse:collapse;width:100%;margin-top:14px}td,th{border-bottom:1px solid #22323f;padding:8px 6px;text-align:left;vertical-align:top}th{color:#8fa0ad;font-weight:500}
-.warn{background:#3a2412;border:1px solid #a8641c;padding:10px 12px;border-radius:8px;margin:12px 0}.ok{color:#5fd39a}.dim{color:#6f8593}small{color:#8fa0ad}</style>
-<h1>Riftline · leaderboard resets</h1><p>Accounts reset by the career check. Restoring puts their original save back (rank, credits, Flux, skins) and marks them trusted so they're never checked again.</p>
-<div><input id="k" type="password" placeholder="Admin key" size="30"> <button class="go" onclick="load()">Open</button> <input id="u" placeholder="username"> <button onclick="act('check',{user:u.value})">Check</button> <button onclick="act('trust',{user:u.value})">Trust</button> <button onclick="act('untrust',{user:u.value})">Untrust</button></div>
-<div id="out"></div><script>
-const k=document.getElementById('k'),u=document.getElementById('u'),out=document.getElementById('out');k.value=sessionStorage.getItem('rlak')||'';
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-async function api(a,b){const r=await fetch('/admin/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({key:k.value,act:a},b||{}))});const j=await r.json().catch(()=>({err:'bad reply'}));if(!r.ok)throw new Error(j.err||r.status);return j}
-async function act(a,b){try{const j=await api(a,b);if(j.msg)alert(j.msg);load()}catch(e){alert(e.message)}}
-async function load(){sessionStorage.setItem('rlak',k.value);try{const j=await api('list');let h='';
-if(j.breaker)h+='<div class="warn"><b>Safety stop:</b> at start-up '+j.breaker.n+' of '+j.breaker.of+' saves failed the check. That is too many to be cheaters, so <b>nobody was reset</b> and resets are paused. Accounts: '+esc(j.breaker.names.join(', '))+'<br><br><button onclick="act(\'resume\')">I checked them: apply the resets</button> <button onclick="act(\'dismiss\')">Keep resets paused, hide this</button></div>';
-h+='<table><tr><th>When</th><th>Player</th><th>Why</th><th></th></tr>'+(j.rows.length?j.rows.map(r=>'<tr><td><small>'+new Date(r.at).toLocaleString()+'</small></td><td><b>'+esc(r.name)+'</b>'+(r.trusted?' <small class="ok">trusted</small>':'')+'</td><td><small>'+esc(r.why)+'</small></td><td>'+(r.restored?'<span class="ok">restored</span>':'<button class="go" onclick="act(\'restore\',{id:'+r.id+'})">Restore</button>')+'</td></tr>').join(''):'<tr><td colspan=4 class="dim">No resets yet.</td></tr>')+'</table>';
-h+='<p>Trusted accounts: '+(j.trusted.length?esc(j.trusted.join(', ')):'<span class="dim">none</span>')+'</p>';out.innerHTML=h}catch(e){out.innerHTML='<p class="warn">'+esc(e.message)+'</p>'}}
-if(k.value)load();</script>`;
+<style>
+body{font:15px/1.5 system-ui,sans-serif;background:#0f1923;color:#ece8e1;margin:0;padding:28px;max-width:860px}
+h1{font-size:22px;margin:0 0 6px}h2{font-size:16px;margin:0 0 4px}p{color:#9fb0bc;margin:0 0 12px}
+.card{background:#14212b;border:1px solid #25374a;border-radius:12px;padding:18px 20px;margin:16px 0}
+input,button{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid #2c3d4b;background:#0f1923;color:#ece8e1}
+button{cursor:pointer;background:#1d2e3b}button.on{border-color:#ff4655;color:#fff}button:hover{border-color:#5d7a8f}button.main{background:#ff4655;border-color:#ff4655;color:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.msg{margin-top:10px;padding:9px 12px;border-radius:8px;display:none}.msg.ok{display:block;background:#123326;border:1px solid #2f8a5c;color:#9ff0c4}
+.msg.err{display:block;background:#3a1418;border:1px solid #a33a45;color:#ffb3bb}.msg.info{display:block;background:#16283a;border:1px solid #2e5677;color:#bfe0ff}
+table{border-collapse:collapse;width:100%;margin-top:8px}td,th{border-bottom:1px solid #22323f;padding:9px 6px;text-align:left;vertical-align:top}th{color:#8fa0ad;font-weight:500;font-size:13px}
+small{color:#8fa0ad}.egrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}.egrid>div{display:flex;flex-direction:column;gap:5px;background:#14212b;border:1px solid #25374a;border-radius:10px;padding:12px}
+.egrid label{display:flex;flex-direction:column;font-size:13px;color:#9fb0bc;gap:3px}.egrid input,.egrid select{width:100%;box-sizing:border-box}select{font:inherit;padding:8px;border-radius:8px;border:1px solid #2c3d4b;background:#0f1923;color:#ece8e1}.tag{font-size:12px;padding:2px 7px;border-radius:99px;background:#123326;color:#9ff0c4;margin-left:6px}
+.warn{background:#3a2412;border:1px solid #a8641c;border-radius:12px;padding:14px 16px;margin:16px 0}.hidden{display:none}ul{margin:4px 0 0;padding-left:20px;color:#9fb0bc}
+</style>
+<h1>Riftline admin</h1>
+<p>The leaderboard checks every player's save. If a save looks edited (an impossible rank or impossible stats), that player is reset to Iron 1 and loses their credits, Flux and skins. This page lets you see who was reset and undo it if it was a mistake, give players credits or Flux, change their rank, and see everything that has happened.</p>
+
+<div class="card" id="login"><h2>Sign in</h2><p>Type the password you saved on Render as <b>ADMIN_KEY</b>.</p>
+<div class="row"><input id="k" type="password" placeholder="Admin password" size="28" autocomplete="current-password"><button class="main" id="go">Sign in</button></div><div class="msg" id="lmsg"></div></div>
+
+<div id="app" class="hidden">
+<p style="text-align:right;margin:-8px 0 0"><button id="out">Sign out</button></p>
+<div id="breaker"></div>
+<div class="card"><h2>Players who were reset</h2><p>If someone here is a real player (not a cheater), press <b>Undo reset</b>: their old rank, credits, Flux and skins come back, and they're never checked again.</p>
+<div id="list"><small>Loading…</small></div><div class="msg" id="rmsg"></div></div>
+
+<div class="card"><h2>All players</h2><p><b>Save check</b> shows whether each player's save looks legit right now. <b>Protect</b> means the check will never reset that player: use it for yourself and people you know are legit.</p>
+<input id="q" placeholder="Search players" size="24">
+<div id="ed" class="hidden" style="background:#0f1923;border:1px solid #ff4655;border-radius:12px;padding:16px 18px;margin:12px 0">
+<div class="row" style="justify-content:space-between"><h2 style="margin:0">Edit <span id="edn"></span></h2><button id="edx">Close</button></div>
+<p style="margin:6px 0 14px">Change what you need and press <b>Save changes</b>. Anything you leave alone stays the same. Their game picks up the changes the next time it opens.</p>
+<div class="egrid">
+<div><b>Credits</b><small>Now: <span id="edp"></span></small><label>Add or remove<input id="edap" type="number" step="100" placeholder="e.g. 1000 or -500"></label></div>
+<div><b>Flux</b><small>Now: <span id="edf"></span></small><label>Add or remove<input id="edaf" type="number" step="10" placeholder="e.g. 50 or -20"></label></div>
+<div><b>Quick Ranked</b><small>Now: <span id="edqn"></span></small><label>Rank<select id="edqi"></select></label><label>RR<input id="edqr" type="number" min="0"></label></div>
+<div><b>Standard Ranked</b><small>Now: <span id="edsn"></span></small><label>Rank<select id="edsi"></select></label><label>RR<input id="edsr" type="number" min="0"></label></div>
+</div>
+<p style="margin:10px 0 0"><small>RR: 0 to 99 below Eternal. From Eternal 1 up, RR is the leaderboard total (Eternal 2 starts at about 90, Eternal 3 at 200, Zenith at 450). Taking credits or Flux below 0 stops at 0.</small></p>
+<div class="row" style="margin-top:12px"><button class="main" id="eds">Save changes</button></div><div class="msg" id="edmsg"></div></div><div id="players" style="margin-top:8px"><small>Loading…</small></div><div class="msg" id="umsg"></div></div>
+<div class="card"><h2>Activity log</h2><p>Everything the server did on its own (start-ups, checks, resets, safety stops) and every admin action, newest first.</p>
+<div class="row"><button data-f="" class="on">All</button><button data-f="reset">Resets</button><button data-f="admin">Admin actions</button><button data-f="auto">Automatic</button></div><div id="log" style="margin-top:8px;max-height:420px;overflow:auto"><small>Loading…</small></div></div>
+</div>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const RN=['Iron','Bronze','Silver','Gold','Platinum','Diamond','Vanguard','Eternal','Zenith'],rname=r=>!r?'<small>Unranked</small>':(r[0]>=24?RN[8]:RN[(r[0]/3)|0]+' '+(r[0]%3+1))+' <small>'+r[1]+' RR</small>';
+let P=[];
+const say=(id,cls,t)=>{const m=$(id);m.className='msg '+cls;m.textContent=t};
+let key=sessionStorage.getItem('rlak')||'';
+async function api(act,extra){
+  let r;try{r=await fetch('/admin/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({key,act},extra||{}))})}catch(e){throw new Error('Could not reach the server. Check your connection and try again.')}
+  if(r.status===404)throw new Error('This server is running an older version. Upload the new server.js to GitHub and wait for Render to show Live.');
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.err||('Server error '+r.status));return j}
+async function signIn(){
+  key=$('k').value.trim();if(!key){say('lmsg','err','Type the password first.');return}
+  say('lmsg','info','Checking…');
+  try{const j=await api('list',{login:1});sessionStorage.setItem('rlak',key);say('lmsg','ok','Signed in.');$('login').classList.add('hidden');$('app').classList.remove('hidden');draw(j);loadPlayers();loadLog()}
+  catch(e){say('lmsg','err',e.message==='Wrong admin key'?'Wrong password. It must match ADMIN_KEY on Render exactly (capitals count).':e.message)}}
+async function refresh(){try{draw(await api('list'))}catch(e){say('rmsg','err',e.message)}loadPlayers();loadLog()}
+let LG=[],LF='';const KN={reset:['Reset','#ffb3bb'],safety:['Safety stop','#ffcf8a'],check:['Check','#bfe0ff'],server:['Server','#9fb0bc'],admin:['Admin','#d7b8ff']};
+async function loadLog(){try{LG=(await api('log')).log;drawLog()}catch(e){$('log').innerHTML='<small>'+esc(e.message)+'</small>'}}
+function drawLog(){const L=LG.filter(e=>!LF||(LF==='auto'?e.kind!=='admin':e.kind===LF));
+  $('log').innerHTML=!L.length?'<small>Nothing here yet.</small>':'<table>'+L.map(e=>{const k=KN[e.kind]||[e.kind,'#9fb0bc'];return '<tr><td style="white-space:nowrap"><small>'+new Date(e.at).toLocaleString()+'</small></td><td><span class="tag" style="background:#1d2e3b;color:'+k[1]+';margin:0">'+k[0]+'</span></td><td>'+esc(e.text)+'</td></tr>'}).join('')+'</table>'}
+const rlabel=i=>i<0?'Unranked':i>=24?'Zenith':RN[(i/3)|0]+' '+(i%3+1),ropts=()=>'<option value="-1">Unranked</option>'+Array.from({length:25},(_,i)=>'<option value="'+i+'">'+rlabel(i)+'</option>').join('');
+let ED=null;
+function openEdit(n){const p=P.find(x=>x.name===n);if(!p)return;ED=p;$('edn').textContent=p.name;$('edp').textContent=p.prism.toLocaleString();$('edf').textContent=p.flux.toLocaleString();$('edap').value='';$('edaf').value='';
+  for(const[q,s,r,t]of[['rq','edqi','edqr','edqn'],['rs','edsi','edsr','edsn']]){$(s).innerHTML=ropts();$(s).value=p[q]?p[q][0]:-1;$(r).value=p[q]?p[q][1]:0;$(t).innerHTML=rname(p[q]);$(r).disabled=!p[q]}
+  $('edmsg').className='msg';$('ed').classList.remove('hidden');$('ed').scrollIntoView({behavior:'smooth',block:'center'})}
+async function saveEdit(){if(!ED)return;const x={user:ED.name,addPrism:+$('edap').value||0,addFlux:+$('edaf').value||0};
+  for(const[q,s,r]of[['rq','edqi','edqr'],['rs','edsi','edsr']]){const i=+$(s).value,rr=+$(r).value||0,cur=ED[q];if((cur?cur[0]:-1)!==i||(cur&&cur[1]!==rr))x[q]={idx:i,rr:i<0?0:rr}}
+  say('edmsg','info','Saving…');$('eds').disabled=true;try{const j=await api('edit',x);await loadPlayers();loadLog();openEdit(ED.name);say('edmsg','ok',j.msg)}catch(e){say('edmsg','err',e.message)}$('eds').disabled=false}
+async function loadPlayers(){try{P=(await api('players')).players;drawPlayers()}catch(e){$('players').innerHTML='<small>'+esc(e.message)+'</small>'}}
+function drawPlayers(){const f=$('q').value.trim().toLowerCase(),L=P.filter(p=>!f||p.name.toLowerCase().includes(f));
+  $('players').innerHTML=!P.length?'<p style="margin:0">No players with an account yet.</p>':!L.length?'<small>No player matches “'+esc(f)+'”.</small>':'<table><tr><th>Player</th><th>Quick Ranked</th><th>Standard Ranked</th><th>Save check</th><th></th></tr>'+L.map(p=>'<tr><td><b>'+esc(p.name)+'</b>'+(p.trusted?'<span class="tag">protected</span>':'')+'<br><small>Level '+p.lv+' · '+p.games+' ranked games · '+p.prism.toLocaleString()+' credits · '+p.flux.toLocaleString()+' Flux</small></td><td>'+rname(p.rq)+'</td><td>'+rname(p.rs)+'</td><td>'+(p.fails.length?'<span style="color:#ffb3bb">✗ Fails</span><br><small>'+esc(p.fails.join(' | '))+'</small>':'<span style="color:#9ff0c4">✓ Looks legit</span>')+'</td><td><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="main" data-edit="'+esc(p.name)+'">Edit</button>'+(p.trusted?'<button data-a="untrust" data-u="'+esc(p.name)+'">Unprotect</button>':'<button data-a="trust" data-u="'+esc(p.name)+'">Protect</button>')+'</div></td></tr>').join('')+'</table>'}
+function draw(j){
+  $('breaker').innerHTML=j.breaker?'<div class="warn"><b>Safety stop.</b> When the server started, '+j.breaker.n+' of '+j.breaker.of+' players failed the check at once. That many usually means a bug, not cheaters, so <b>nobody was reset</b>.<br><small>Players: '+esc(j.breaker.names.join(', '))+'</small><div class="row" style="margin-top:10px"><button data-a="resume">They really are cheaters: reset them</button><button data-a="dismiss">Leave everyone alone</button></div></div>':'';
+  $('list').innerHTML=j.rows.length?'<table><tr><th>When</th><th>Player</th><th>Why they were reset</th><th></th></tr>'+j.rows.map(r=>'<tr><td><small>'+new Date(r.at).toLocaleString()+'</small></td><td><b>'+esc(r.name)+'</b>'+(r.trusted?'<span class="tag">protected</span>':'')+'</td><td><small>'+esc(r.why)+'</small></td><td>'+(r.restored?'<small>Undone ✓</small>':'<button class="main" data-a="restore" data-id="'+r.id+'">Undo reset</button>')+'</td></tr>').join('')+'</table>':'<p style="margin:0">Nobody has been reset. Nothing to do here.</p>';
+}
+document.addEventListener('click',e=>{const f=e.target.closest('[data-f]');if(!f)return;LF=f.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.classList.toggle('on',x===f));drawLog()});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,box=(a==='restore'||a==='resume'||a==='dismiss')?'rmsg':'umsg';
+  const extra={};if(a==='restore')extra.id=+b.dataset.id;else if(b.dataset.u)extra.user=b.dataset.u;
+  b.disabled=true;say(box,'info','Working…');try{const j=await api(a,extra);say(box,'ok',j.msg||'Done.');refresh()}catch(err){say(box,'err',err.message)}b.disabled=false});
+$('go').onclick=signIn;$('eds').onclick=saveEdit;$('edx').onclick=()=>{$('ed').classList.add('hidden');ED=null};
+for(const[s,r]of[['edqi','edqr'],['edsi','edsr']])$(s).addEventListener('change',()=>{const u=+$(s).value<0;$(r).disabled=u;if(u)$(r).value=0});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(b)openEdit(b.dataset.edit)});$('q').addEventListener('input',drawPlayers);$('k').addEventListener('keydown',e=>{if(e.key==='Enter')signIn()});
+$('out').onclick=()=>{sessionStorage.removeItem('rlak');key='';$('k').value='';$('app').classList.add('hidden');$('login').classList.remove('hidden');say('lmsg','info','Signed out.')};
+if(key){$('k').value=key;signIn()}
+</script>`;
 const ADM = { hits: new Map() };
 function adminOk(key) {
   const want = process.env.ADMIN_KEY || ''; if (want.length < 8 || typeof key !== 'string') return false;
@@ -489,9 +572,10 @@ async function adminRoute(req, res, url) {
   try {
     const ip = ipOf(req); if (limited(ADM.hits, ip, 30, 60000)) return json(res, 429, { err: 'slow down' });
     const b = JSON.parse(await readBody(req, 4096) || '{}');
-    if (!adminOk(b.key)) return json(res, 403, { err: process.env.ADMIN_KEY ? 'Wrong admin key' : 'Set ADMIN_KEY on the server first' });
+    if (!adminOk(b.key)) { if (process.env.ADMIN_KEY) alog('admin', 'Someone tried to sign in to the admin page with a wrong password.'); return json(res, 403, { err: process.env.ADMIN_KEY ? 'Wrong admin key' : 'Set ADMIN_KEY on the server first' }); }
+    if (b.login) alog('admin', 'Admin signed in.');
     if (LB.pool && !LB.db) return json(res, 503, { err: 'database waking up' });
-    const byName = async n => { const x = await userByName(n); if (!x) throw Object.assign(new Error('No account called ' + n), { code: 404 }); return x; };
+    const byName = async n => { const x = await userByName(n); if (!x) throw Object.assign(new Error('There is no account called “' + n + '”. Check the spelling.'), { code: 400 }); return x; };
     if (b.act === 'list') {
       let rows, trusted;
       if (LB.db) { rows = (await LB.pool.query('select q.id, q.at, q.why, q.restored, u.name, u.trusted from rl_quarantine q join rl_users u on u.uid = q.uid order by q.at desc limit 300')).rows.map(r => Object.assign(r, { at: +r.at })); trusted = (await LB.pool.query('select name from rl_users where trusted order by name')).rows.map(r => r.name); }
@@ -507,15 +591,62 @@ async function adminRoute(req, res, url) {
       if (LB.db) await LB.pool.query('update rl_quarantine set restored = true where id = $1', [q.id]); else q.restored = true;
       for (const m of LB_MODES) await lbFlag(u.pid, m, '');
       await lbFromSave(u, { force: true });
-      console.log('admin: restored', u.name);
-      return json(res, 200, { msg: 'Restored ' + u.name + '’s original save and marked them trusted. Their game picks it up the next time it opens.' });
+      console.log('admin: restored', u.name); alog('admin', 'Admin undid ' + u.name + '’s reset: old rank, credits, Flux and skins back, and protected.');
+      return json(res, 200, { msg: 'Undone: ' + u.name + ' has their old rank, credits, Flux and skins back, and is now protected. Their game loads it next time they open it.' });
     }
-    if (b.act === 'trust' || b.act === 'untrust') { const u = await byName(b.user); await setTrusted(u.uid, b.act === 'trust'); return json(res, 200, { msg: (b.act === 'trust' ? 'Trusted ' : 'No longer trusted: ') + u.name }); }
-    if (b.act === 'check') { const u = await byName(b.user); const v = await lbFromSave(Object.assign({}, u, { trusted: false }), { dry: true, force: true }); return json(res, 200, { msg: v.reset.length ? u.name + ' would be reset: ' + v.reset.map(q => why(q)).join(' | ') : u.name + ' passes every check' + (u.trusted ? ' (and is trusted)' : '') }); function why(q) { return (q === 'rq' ? 'Quick' : 'Standard') + ': ' + v.why[q]; } }
-    if (b.act === 'resume') { if (!LB.breaker) return json(res, 200, { msg: 'Nothing paused' }); const names = LB.breaker.names; LB.breaker = null; let n = 0; for (const nm of names) { const u = await userByName(nm); if (u) { const v = await lbFromSave(u); if (v.reset.length) n++; } } return json(res, 200, { msg: 'Resets applied to ' + n + ' account(s). Their original saves are listed here if you need to restore one.' }); }
-    if (b.act === 'dismiss') { if (LB.breaker) LB.breaker.hidden = true; return json(res, 200, { msg: 'Resets stay paused until the server restarts.' }); }
+    if (b.act === 'edit') {
+      const u = await byName(b.user), sv = await saveGet(u.uid);
+      if (!sv || !sv.data) return json(res, 400, { err: u.name + ' has no saved game yet (they need to sign in and play once).' });
+      const file = JSON.parse(sv.data), prof = file.data['riftline.profile'], done = [];
+      prof.wallet = prof.wallet || { prism: 0, flux: 0 };
+      const addP = Math.trunc(+b.addPrism || 0), addF = Math.trunc(+b.addFlux || 0);
+      if (Math.abs(addP) > 1e7 || Math.abs(addF) > 1e7) return json(res, 400, { err: 'That amount is too big.' });
+      if (addP) { const was = prof.wallet.prism | 0; prof.wallet.prism = Math.max(0, was + addP); done.push('credits ' + was + ' → ' + prof.wallet.prism); }
+      if (addF) { const was = prof.wallet.flux | 0; prof.wallet.flux = Math.max(0, was + addF); done.push('Flux ' + was + ' → ' + prof.wallet.flux); }
+      const RNm = ['Iron', 'Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Vanguard', 'Eternal', 'Zenith'], rn = i => i < 0 ? 'Unranked' : i >= RANK_TOP ? 'Zenith' : RNm[(i / 3) | 0] + ' ' + (i % 3 + 1);
+      prof.ranks = prof.ranks || {};
+      for (const q of LB_MODES) {
+        const e = b[q]; if (!e) continue;
+        const idx = Math.trunc(+e.idx), rr = Math.trunc(+e.rr || 0);
+        if (!(idx >= -1 && idx <= RANK_TOP)) return json(res, 400, { err: 'Pick a rank from the list.' });
+        if (idx >= 0 && idx < LB_IDX && (rr < 0 || rr > 99)) return json(res, 400, { err: 'Below Eternal, RR must be between 0 and 99.' });
+        if (idx >= LB_IDX && (rr < 0 || rr > 99999)) return json(res, 400, { err: 'Eternal and Zenith RR must be between 0 and 99999.' });
+        const R = prof.ranks[q] || {}, was = (R.placed | 0) >= PLACEMENTS && R.idx >= 0 ? rn(R.idx) + ' ' + (R.rr | 0) + ' RR' : 'Unranked';
+        prof.ranks[q] = idx < 0 ? { idx: -1, rr: 0, peak: R.peak == null ? -1 : R.peak, placed: 0, shields: 0, mmr: 6, sys: 2 }
+          : { idx, rr, peak: Math.max(idx, R.peak | 0), placed: Math.max(PLACEMENTS, R.placed | 0), shields: idx % 3 === 0 ? 2 : 0, mmr: Math.min(RANK_TOP, idx), sys: 2 };
+        const now = idx < 0 ? 'Unranked' : rn(idx) + ' ' + rr + ' RR';
+        if (now !== was) done.push((q === 'rq' ? 'Quick Ranked ' : 'Standard Ranked ') + was + ' → ' + now);
+      }
+      if (!done.length) return json(res, 200, { msg: 'Nothing changed: the values are the same as before.' });
+      file.data['riftline.profile'] = prof; file.sha256 = sha(JSON.stringify(file.data)); file.note = 'Riftline cloud save (edited by admin)';
+      await savePut(u.uid, JSON.stringify(file), file.sha256, Math.max(Date.now(), sv.at + 1));   // newer: their game loads it next time it opens
+      const c = rvRead(prof);   // the leaderboard takes the new values as this player's verified starting point
+      for (const q of LB_MODES) { const R = prof.ranks[q]; if (R && R.idx >= 0 && (R.placed | 0) >= PLACEMENTS) await lbSave(u.pid, q, { n: u.name, i: R.idx, r: R.rr, k: R.peak, lv: c.lv, g: c.games }); else if (b[q]) await lbSave(u.pid, q, null); }
+      let prot = '';   // an admin's edit must never be undone by the check: if the new values would fail it, protect the player
+      if (!u.trusted) { const v = await lbFromSave(Object.assign({}, u, { trusted: false }), { dry: true, force: true }); if (v.reset.length) { await setTrusted(u.uid, true); prot = ' They are now protected, because the check would otherwise undo this edit.'; } }
+      alog('admin', 'Admin edited ' + u.name + ': ' + done.join(', ') + '.' + (prot ? ' (Protected so the check keeps the edit.)' : ''));
+      return json(res, 200, { msg: 'Saved for ' + u.name + ': ' + done.join(', ') + '. Their game picks it up the next time it opens.' + prot });
+    }
+    if (b.act === 'log') {
+      const rows = LB.db ? (await LB.pool.query('select at, kind, text from rl_admin_log order by id desc limit 300')).rows.map(r => Object.assign(r, { at: +r.at })) : ALOG.mem.slice(0, 300);
+      return json(res, 200, { log: rows });
+    }
+    if (b.act === 'players') {
+      const us = LB.db ? (await LB.pool.query('select u.* from rl_users u join rl_saves s on s.uid = u.uid order by u.name limit 500')).rows : [...A.users.values()].filter(x => A.saves.has(x.uid));
+      const out = [];
+      for (const u of us) {
+        let rk = {}, games = 0, lv = 1, v = { reset: [], why: {} }, w = {};
+        try { const sv = await saveGet(u.uid), prof = JSON.parse(sv.data).data['riftline.profile'], c = rvRead(prof); games = c.games; lv = c.lv; w = prof.wallet || {}; for (const q of LB_MODES) { const R = prof.ranks && prof.ranks[q]; rk[q] = R && (R.placed | 0) >= PLACEMENTS ? [R.idx | 0, R.rr | 0] : null; } v = await lbFromSave(Object.assign({}, u, { trusted: false }), { dry: true, force: true }); } catch (e) { }
+        out.push({ name: u.name, trusted: !!u.trusted, rq: rk.rq || null, rs: rk.rs || null, games, lv, prism: w.prism | 0, flux: w.flux | 0, fails: v.reset.map(q => (q === 'rq' ? 'Quick' : 'Standard') + ': ' + v.why[q]) });
+      }
+      return json(res, 200, { players: out });
+    }
+    if (b.act === 'trust' || b.act === 'untrust') { const u = await byName(b.user); await setTrusted(u.uid, b.act === 'trust'); alog('admin', b.act === 'trust' ? 'Admin protected ' + u.name + ' (never reset).' : 'Admin removed ' + u.name + '’s protection.'); return json(res, 200, { msg: b.act === 'trust' ? u.name + ' is now protected and will never be reset.' : u.name + ' is no longer protected: their save is checked like everyone else’s.' }); }
+    if (b.act === 'check') { const u = await byName(b.user); const v = await lbFromSave(Object.assign({}, u, { trusted: false }), { dry: true, force: true }); return json(res, 200, { msg: v.reset.length ? u.name + ' would FAIL and be reset (' + v.reset.map(q => why(q)).join(' | ') + ')' + (u.trusted ? ', but they are protected so nothing will happen.' : '.') : u.name + ' passes. Their save looks legit.' + (u.trusted ? ' (They are also protected.)' : '') }); function why(q) { return (q === 'rq' ? 'Quick' : 'Standard') + ': ' + v.why[q]; } }
+    if (b.act === 'resume') { if (!LB.breaker) return json(res, 200, { msg: 'Nothing paused' }); const names = LB.breaker.names; LB.breaker = null; alog('admin', 'Admin confirmed the safety-stop players are cheaters and applied the resets.'); let n = 0; for (const nm of names) { const u = await userByName(nm); if (u) { const v = await lbFromSave(u); if (v.reset.length) n++; } } return json(res, 200, { msg: 'Resets applied to ' + n + ' account(s). Their original saves are listed here if you need to restore one.' }); }
+    if (b.act === 'dismiss') { if (LB.breaker) LB.breaker.hidden = true; alog('admin', 'Admin chose to leave the safety-stop players alone.'); return json(res, 200, { msg: 'Resets stay paused until the server restarts.' }); }
     return json(res, 400, { err: 'unknown action' });
-  } catch (e) { if (e.code === 404) return json(res, 404, { err: e.message }); console.log('admin:', e.message); return json(res, 500, { err: 'admin error' }); }
+  } catch (e) { if (e.code === 400) return json(res, 400, { err: e.message }); console.log('admin:', e.message); return json(res, 500, { err: 'admin error' }); }
 }
 
 const server = http.createServer((req, res) => {
