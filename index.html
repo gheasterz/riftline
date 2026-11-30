@@ -4815,7 +4815,7 @@ VMAPS.vgrove = {
     M.rect(23, 50, 32, 54, 'a'); M.rect(24, 49, 31, 49, '.'); M.rect(27, 50, 28, 53, 'W');                          // spawn shrine wall: no sight line trail to trail
     // ---- cover & dressing (ruin blocks, root crates, stelae, trees)
     M.box2(4, 20, 'K'); M.set(3, 20, 'c'); M.set(3, 21, 'c'); M.pts([[9, 16], [12, 19], [7, 23]], 'c'); M.set(14, 21, 'P'); M.set(15, 16, 'p'); M.set(9, 22, 'P'); M.pts([[12, 17], [6, 17]], 'P'); M.set(6, 23, 'c');   // balance: idol pillars cut heaven's view of the stair tops
-    M.box2(26, 13, 'K'); M.pts([[24, 16], [31, 12], [22, 18], [33, 17]], 'c'); M.box2(29, 16, 'K'); M.box2(29, 18, 'K'); M.pts([[29, 8], [29, 9]], 'W'); M.box2(30, 9, 'K');   // balance: Shrine Steps exit 3 wide, cover facing it M.set(30, 15, 'c'); M.pts([[21, 10], [34, 10]], 'h');
+    M.box2(26, 13, 'K'); M.pts([[24, 16], [31, 12], [22, 18], [33, 17]], 'c'); M.box2(29, 16, 'K'); M.box2(29, 18, 'K'); M.pts([[29, 8], [29, 9]], 'W'); M.box2(30, 9, 'K');   M.set(30, 15, 'c'); M.pts([[21, 10], [34, 10]], 'h');   // balance: Shrine Steps exit 3 wide, cover facing it
     M.box2(51, 19, 'K'); M.set(50, 19, 'c'); M.pts([[45, 13], [48, 21], [41, 18], [53, 14]], 'c'); M.set(42, 15, 'P'); M.box2(46, 17, 'K'); M.set(39, 22, 'p'); M.box2(42, 21, 'K'); M.set(51, 23, 'c'); M.pts([[45, 22], [48, 23], [43, 19], [25, 16], [30, 16]], 'c'); M.pts([[50, 21], [51, 21]], 'P'); M.pts([[52, 22], [53, 22]], 'W'); M.set(49, 43, 'P');   // balance: cover at the Granary door and the Vine Long exit
     M.rect(24, 24, 25, 25, 'W'); M.box2(30, 26, 'K'); M.rect(32, 26, 33, 27, 'W'); M.set(34, 28, 'P'); M.pts([[34, 24], [38, 26], [28, 10], [25, 2], [48, 13], [9, 14], [10, 14], [11, 14], [25, 48], [49, 22], [41, 20], [7, 18], [27, 49], [28, 49], [5, 33], [40, 17]], 'P'); M.rect(40, 27, 41, 28, 'W'); M.pts([[20, 25], [33, 32], [34, 25]], 'c'); M.pts([[19, 33], [35, 33]], 'R'); M.set(26, 33, 'p');   // stelae: sight breaks found by the 50 m audit · court statue, granary grain bin
     M.pts([[39, 27], [39, 29], [43, 27], [43, 29]], 'P'); M.pts([[44, 26], [38, 30]], 'c');
@@ -4903,7 +4903,7 @@ VMAPS.vsaltworks = {
     M.box2(4, 17, 'K'); M.pts([[3, 19], [5, 21]], 'P'); M.pts([[8, 14], [11, 20], [12, 13], [6, 21]], 'c'); M.set(10, 16, 'P');
     M.box2(33, 10, 'K'); M.pts([[39, 12], [33, 18], [41, 20], [31, 14]], 'c'); M.box2(40, 15, 'K'); M.box2(38, 19, 'K');   // balance: cover for attackers coming off the Conveyor
     M.pts([[21, 19], [26, 30], [21, 29]], 'c'); M.set(23, 27, 'P'); M.pts([[31, 27], [34, 27], [31, 30], [34, 30]], 'P'); M.pts([[30, 29], [34, 26]], 'c');
-    M.set(4, 33, 'c'); M.pts([[5, 37], [3, 34]], 'P'); M.pts([[25, 38], [26, 43]], 'c'); M.pts([[39, 37], [41, 42]], 'c'); M.rect(40, 34, 41, 35, 'W'); M.pts([[4, 30], [25, 37], [20, 24], [26, 44], [24, 45], [21, 26], [37, 18], [25, 41], [24, 49], [22, 28], [35, 20], [29, 26], [42, 33], [5, 29], [38, 21], [21, 12], [41, 11], [39, 23], [38, 40], [39, 38], [33, 21], [38, 25]], 'P'); M.rect(26, 35, 27, 36, 'W'); M.rect(22, 51, 23, 53, 'W');   // sight breaks (50 m audit) M.set(8, 44, 'R'); M.set(40, 49, 'R');
+    M.set(4, 33, 'c'); M.pts([[5, 37], [3, 34]], 'P'); M.pts([[25, 38], [26, 43]], 'c'); M.pts([[39, 37], [41, 42]], 'c'); M.rect(40, 34, 41, 35, 'W'); M.pts([[4, 30], [25, 37], [20, 24], [26, 44], [24, 45], [21, 26], [37, 18], [25, 41], [24, 49], [22, 28], [35, 20], [29, 26], [42, 33], [5, 29], [38, 21], [21, 12], [41, 11], [39, 23], [38, 40], [39, 38], [33, 21], [38, 25]], 'P'); M.rect(26, 35, 27, 36, 'W'); M.rect(22, 51, 23, 53, 'W');   M.set(8, 44, 'R'); M.set(40, 49, 'R');   // sight breaks (50 m audit)
   },
   doors: [
     { name: 'A Gate', cells: [[19, 15], [19, 16]], defOnly: true, openT: 6, hp: 420 },
@@ -5181,7 +5181,7 @@ VMAPS.vshoreline = {
 // into a side hall towards A or C. Every 18 s of the live round a rotor grinds (both doorways shut), swings 90° and
 // opens the other one. The two turn half a cycle apart.
 VMAPS.vkiln = {
-  name: 'Kiln', sub: 'Three sites · Grinding rotors re-route mid · Brick-kiln quarter', w: 56, h: 52, sites: ['A', 'B', 'C'], theme: 'kiln',
+  name: 'Kiln', sub: 'Three sites · Grinding rotors re-route mid · Brick-kiln quarter', w: 56, h: 53, sites: ['A', 'B', 'C'], theme: 'kiln',
   pool: 'vertical', base: 'kiln', vert: true,
   areas: ['long', 'rotor', 'pit', 'heaven', 'vent', 'mid', 'drop', 'ramp'],
   gimmick: { kind: 'rotors', name: 'Grinding rotors', note: 'Two rotors beside the yard swing every 18 s: each one shuts either its pit doorway (B) or its side-hall doorway (towards A or C). They grind for a second first — loud, and both doorways are shut while they turn.' },
@@ -5224,7 +5224,7 @@ VMAPS.vkiln = {
     M.box2(8, 13, 'K'); M.box2(6, 18, 'K'); M.pts([[6, 16], [11, 11], [10, 17], [13, 14]], 'c'); M.set(4, 12, 'P');
     M.box2(27, 13, 'K'); M.pts([[24, 18], [31, 18], [5, 23]], 'c'); M.set(5, 23, 'P'); M.pts([[24, 16], [31, 11], [30, 17], [22, 12], [33, 15]], 'c');
     M.box2(46, 15, 'K'); M.pts([[44, 11], [49, 12], [48, 18], [52, 14]], 'c');
-    M.pts([[32, 31], [24, 28], [31, 25]], 'c'); M.pts([[4, 34], [7, 35]], 'c'); M.pts([[51, 28], [48, 35]], 'c'); M.pts([[27, 37], [28, 47]], 'c');
+    M.pts([[32, 31], [24, 28], [31, 25]], 'c'); M.pts([[4, 34], [7, 35]], 'c'); M.pts([[51, 28], [48, 35]], 'c'); M.pts([[27, 37], [28, 47]], 'c'); M.box2(16, 47, 'K'); M.pts([[13, 46], [20, 49]], 'c'); M.box2(38, 47, 'K'); M.pts([[42, 46], [35, 49]], 'c');   // cover in the West / East Gate yards
     // sight breaks (50 m audit): spawn kiln core, rotation posts, Mid Street serpentine
     M.rect(27, 1, 28, 3, 'W'); M.pts([[12, 3], [43, 2], [24, 2], [31, 3], [27, 50], [28, 22], [29, 36], [5, 30], [6, 33], [50, 30], [49, 33], [30, 21], [51, 21], [24, 26], [31, 27], [25, 31], [23, 31], [27, 19], [50, 19], [13, 18], [42, 18], [25, 19], [25, 4], [30, 4], [14, 14], [25, 28], [41, 19], [4, 22], [42, 24], [17, 27], [14, 19], [4, 28], [6, 44], [49, 44]], 'P'); M.rect(26, 10, 29, 10, 'W'); M.rect(23, 48, 23, 49, 'W'); M.rect(32, 48, 32, 49, 'W'); M.rect(26, 39, 27, 40, 'W'); M.rect(28, 43, 29, 44, 'W');
   },
@@ -7350,7 +7350,7 @@ const VR = {
       for (const [dx, dz] of N4) { const nx = x + dx, nz = z + dz; if (!W.inb(nx, nz)) continue; lo = Math.min(lo, W.fy[nz * GW + nx]); }
       if (lo > f - 0.42) continue;
       const wall = VW.wall(i), col = wall ? T.walls[(x * 3 + z) % T.walls.length] : shade(stone, 0.82);
-      P.box(x * CELL, z * CELL, x * CELL + CELL, z * CELL + CELL, lo - 0.12, f - 0.48, col, (rng() - 0.5) * 0.05, true);
+      P.box(x * CELL, z * CELL, x * CELL + CELL, z * CELL + CELL, lo - 0.12, W.walk[i] ? f - 0.48 : f + 0.06, col, (rng() - 0.5) * 0.05, true);   // walls / props have no floor slab: run the column up into them (no sky gap)
       if (!wall && W.walk[i]) P.box(x * CELL - 0.02, z * CELL - 0.02, x * CELL + CELL + 0.02, z * CELL + CELL + 0.02, f - 0.16, f - 0.02, trim, 0);   // lip trim on the edge
       st.plinths++;
     }
