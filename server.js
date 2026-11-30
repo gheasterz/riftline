@@ -38,7 +38,7 @@ function listRooms() {
 // Each browser keeps a private random key; the board only ever sees a hash of it (pid), so nobody can post as someone else.
 // With DATABASE_URL set (e.g. a free Neon Postgres) the board is permanent; without it, it lives in memory until a restart.
 const LB = { pool: null, db: false, mem: new Map(), hits: new Map() };
-const LB_MODES = ['rq', 'rs'], LB_TOP = 100, RANK_TOP = 24;
+const LB_MODES = ['rq', 'rs'], LB_TOP = 100, RANK_TOP = 24;   // one board per ranked queue; every map pool shares the rank
 if (process.env.DATABASE_URL && pg) {
   LB.pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 3, idleTimeoutMillis: 10000 });
   LB.pool.on('error', e => console.log('leaderboard db:', e.message));
@@ -49,7 +49,8 @@ if (process.env.DATABASE_URL && pg) {
     create table if not exists rl_friends (a text not null, b text not null, st text not null, req text not null, created bigint not null, primary key (a, b));
     create table if not exists rl_blocks (uid text not null, target text not null, created bigint not null, primary key (uid, target));
     alter table rl_users add column if not exists seen bigint not null default 0;
-    delete from rl_lb where pid not in (select pid from rl_users);`)   // entries from before accounts are dropped: one entry per account from now on
+    delete from rl_lb where pid not in (select pid from rl_users);
+    delete from rl_lb where mode not in ('rq', 'rs');`)   // entries from before accounts are dropped: one entry per account from now on
     .then(() => { LB.db = true; console.log('leaderboard: database ready'); console.log('accounts: database ready'); }).catch(e => console.log('leaderboard: database error, using memory:', e.message));
 } else console.log(process.env.DATABASE_URL ? 'leaderboard: run npm install (pg missing), using memory' : 'leaderboard: no DATABASE_URL, using memory');
 async function lbSave(pid, mode, e) {
@@ -96,7 +97,7 @@ async function lbRoute(req, res, url) {
       const me = /^[0-9a-f]{20}$/.test(q.get('me') || '') ? q.get('me') : null;
       return json(res, 200, await lbTop(mode, me));
     }
-  } catch (e) { return json(res, 500, { err: 'leaderboard unavailable' }); }
+  } catch (e) { console.error('leaderboard:', e && e.message); return json(res, 500, { err: 'leaderboard unavailable' }); }
   json(res, 404, { err: 'not found' });
 }
 
@@ -294,6 +295,7 @@ async function presence(ws, tok) {
     let o; try { o = JSON.parse(raw); } catch (e) { return; }
     if (o.t === 'st') { const n = cleanSt(o.d); if (JSON.stringify(n) !== JSON.stringify(p.st)) { p.st = n; pushStatus(u.uid); } }
     else if (o.t === 'inv') invite(u, p, ws, o);
+    else if (o.t === 'wh') whisper(u, p, ws, o);
   });
   ws.on('close', () => {
     p.socks.delete(ws); if (p.socks.size) return;
@@ -301,6 +303,19 @@ async function presence(ws, tok) {
     const st = { s: 'off', seen: Date.now() }; for (const f of p.friends) pushTo(f, { t: 'fs', uid: u.uid, name: u.name, st });
     if (db()) LB.pool.query('update rl_users set seen = $2 where uid = $1', [u.uid, Date.now()]).catch(() => { }); else if (A.users.get(u.uid)) A.users.get(u.uid).seen = Date.now();
   });
+}
+// whispers: friend to friend, live only (never stored on the server); every tab of the sender sees its own copy
+function whisper(u, p, ws, o) {
+  const x = String(o.x == null ? '' : o.x).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300), id = String(o.id || '').slice(0, 24);
+  if (!x) return;
+  const to = [...F.online.entries()].find(([uid, q]) => q.name.toLowerCase() === String(o.to || '').toLowerCase());
+  const fail = msg => send(ws, { t: 'whx', to: o.to, id, msg });
+  if (limited(F.invHits, 'wh:' + u.uid, 10, 10000)) return fail('Slow down · up to 10 whispers every 10 seconds');
+  if (!to) return fail((o.to || 'They') + ' is offline · whispers only reach friends who are online');
+  if (!p.friends.has(to[0])) return fail('You can only whisper friends');
+  const at = Date.now();
+  pushTo(to[0], { t: 'wh', from: u.name, x, at });
+  for (const w of p.socks) send(w, { t: 'whs', to: to[1].name, x, at, id });
 }
 function roomByRid(rid) { for (const r of rooms.values()) if (r.rid === rid) return r; return null; }
 function invite(u, p, ws, o) {
