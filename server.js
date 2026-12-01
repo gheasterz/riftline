@@ -12,6 +12,11 @@ let pg = null; try { pg = require('pg'); } catch (e) { }   // optional: only nee
 
 const PORT = process.env.PORT || 3000;
 const INDEX = path.join(__dirname, 'index.html');   // the same file GitHub Pages serves
+// AUTO UPDATE: the build id stamped into index.html. Every Render deploy restarts the server, so this is always the newest.
+let BUILD = ''; try { const mm = /window\.RL_BUILD='([^']+)'/.exec(fs.readFileSync(INDEX, 'utf8').slice(0, 4000)); BUILD = mm ? mm[1] : ''; } catch (e) { }
+console.log('serving build', BUILD || '(unstamped)');
+// a game on an older build can't host or join: it is told to update (it reloads itself) instead of desyncing a lobby
+function outdated(ws, m) { if (!BUILD || m.v === BUILD) return false; send(ws, { t: 'err', msg: 'Riftline has been updated: reload the page to play (it updates itself from now on).', up: BUILD }); try { ws.close(); } catch (e) { } return true; }
 const REQ_TIMEOUT = 45000;                          // a join request the host never answers expires after this
 const MAX_PENDING = 6;                              // open join requests per room
 
@@ -658,6 +663,7 @@ const server = http.createServer((req, res) => {
   if (url === '/friends' || url.startsWith('/friends/')) { friendsRoute(req, res, url); return; }
   if (url === '/rl-relay.json') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end('{"relay":true,"rooms":true,"lb":true,"acct":true,"friends":true}'); return; }
   if (url === '/rooms') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify({ rooms: listRooms() })); return; }
+  if (url === '/version') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify({ v: BUILD })); return; }
   if (url === '/health') { res.writeHead(200); res.end('ok ' + rooms.size + ' rooms'); return; }
   if (url !== '/' && url !== '/index.html') { res.writeHead(404); res.end('Not found'); return; }
   fs.readFile(INDEX, (err, data) => {
@@ -686,6 +692,7 @@ wss.on('connection', ws => {
   ws.isAlive = true; ws.on('pong', () => { ws.isAlive = true; });
   ws.once('message', raw => {
     let m; try { m = JSON.parse(raw); } catch (e) { ws.close(); return; }
+    if ((m.t === 'host' || m.t === 'join' || m.t === 'tkt' || m.t === 'req') && outdated(ws, m)) return;
     if (m.t === 'host') {
       const code = newCode(), room = { host: ws, guests: new Map(), pending: new Map(), rid: crypto.randomBytes(6).toString('hex'), meta: null, born: Date.now() };
       rooms.set(code, room); send(ws, { t: 'ok', code, rid: room.rid });

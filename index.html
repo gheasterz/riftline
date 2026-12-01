@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><script>window.RL_BUILD='55768f07';</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Riftline · Multiplayer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18600,10 +18600,10 @@ class NetRelay {
     return new Promise((res, rej) => {
       const url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + location.pathname.replace(/[^/]*$/, '') + 'ws';
       let done = false; const ws = this.ws = new WebSocket(url);
-      ws.onopen = () => ws.send(JSON.stringify(first));
+      ws.onopen = () => ws.send(JSON.stringify(Object.assign({ v: window.RL_BUILD || '' }, first)));
       ws.onmessage = e => {
         let m; try { m = JSON.parse(e.data); } catch (x) { return; }
-        if (!done) { done = true; if (m.t === 'ok') res(m); else rej(new Error(m.msg || 'Refused')); return; }
+        if (!done) { done = true; if (m.up) Updater.found(m.up, true); if (m.t === 'ok') res(m); else rej(new Error(m.msg || 'Refused')); return; }
         if (m.t === 'msg') this.fire('msg', m.cid || 'H', m.d); else if (m.t === 'peer') this.fire('peer', m.cid); else if (m.t === 'leave') this.fire('leave', m.cid);
         else if (m.t === 'req') this.fire('req', m.cid, m); else if (m.t === 'reqx') this.fire('reqx', m.cid);
       };
@@ -18715,6 +18715,58 @@ const MP_DENY = {
   KICKED: 'The host removed you from the lobby.', JOIN_TIMEOUT: 'The host didn’t answer. Check the code and try again.', ROOM_FULL: 'That room is full.',
   DECLINED: 'The host declined your request.', PRIVATE: 'That lobby is no longer listed.',
 };
+// ---- AUTO UPDATE. The page knows its own build (window.RL_BUILD, stamped by build.py); the server answers /version with
+// the build it serves. Checks: the moment the game opens, whenever the server connection comes back (every Render deploy
+// restarts it), every 3 minutes, and when the tab is shown again. Only a game that is BEHIND reloads: in the menus or a
+// lobby after a 10 s countdown (Update now skips it), never in a match (it waits for the match to end). Opening the game on
+// an old copy reloads straight away. The cloud save is uploaded first. If a reload still lands on the old build (a deploy
+// still finishing) it waits 2 minutes before trying that build again, so it can never loop.
+const Updater = {
+  v: window.RL_BUILD || '', want: null, left: 0, el: null, busy: false,
+  init() {
+    if (!this.v) return;
+    this.check(true);
+    setInterval(() => this.check(), 180000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.check(); });
+    setInterval(() => this.tick(), 1000);
+  },
+  async check(first) {
+    if (!this.v || this.busy) return;
+    try { const r = await fetch('version', { cache: 'no-store' }); if (!r.ok) return; const j = await r.json(); if (j.v && j.v !== this.v) this.found(j.v, first); } catch (e) { }
+  },
+  found(v, now) {
+    if (!this.v || v === this.v) return;
+    let g = null; try { g = JSON.parse(sessionStorage.getItem('rlmp.upd') || 'null'); } catch (e) { }
+    if (g && g.v === v && Date.now() - g.at < 120000) return;   // just reloaded for this build and still old: the deploy is finishing
+    if (this.want !== v) { this.want = v; this.left = now ? 2 : 10; }
+    else if (now) this.left = Math.min(this.left, 2);
+    this.tick(true);
+  },
+  tick(fresh) {
+    if (!this.want || this.busy) return;
+    if (G.running) { this.show(null); this.left = Math.max(this.left, 10); return; }   // never mid-match: wait for it to end
+    if (!fresh) this.left--;
+    if (this.left <= 0) return this.go();
+    this.show('Riftline has been updated · reloading in ' + this.left + ' s');
+  },
+  show(text) {
+    if (!text) { if (this.el) this.el.style.display = 'none'; return; }
+    if (!this.el) {
+      const d = this.el = document.createElement('div'); d.id = 'rl-update';
+      d.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:99999;background:#0f1923;border:1px solid #ff4655;color:#ece8e1;padding:10px 14px;border-radius:10px;font:600 14px system-ui,sans-serif;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.5)';
+      d.innerHTML = '<span></span><button style="font:inherit;background:#ff4655;color:#fff;border:0;border-radius:7px;padding:6px 12px;cursor:pointer">Update now</button>';
+      d.querySelector('button').onclick = () => this.go(); document.body.appendChild(d);
+    }
+    this.el.style.display = 'flex'; this.el.firstChild.textContent = text;
+  },
+  async go() {
+    if (this.busy) return; this.busy = true; this.show('Updating Riftline…'); if (this.el) this.el.querySelector('button').style.display = 'none';
+    try { sessionStorage.setItem('rlmp.upd', JSON.stringify({ v: this.want, at: Date.now() })); } catch (e) { }
+    try { if (Cloud.on()) await Promise.race([Cloud.tick(true), new Promise(r => setTimeout(r, 3000))]); } catch (e) { }   // progress up first
+    location.reload();
+  },
+};
+
 // ---- v52 timed ability recharge in multiplayer: the host owns it (charges + timers go out in the slow snapshot); a
 // guest only moves the meter along between snapshots and never adds a charge itself (that would flicker and toast twice).
 function mpRechargeHook() {
@@ -18791,7 +18843,7 @@ const Net = {
 
   // ------------------------------------------------------------ boot: UI wiring, transport probe, engine hooks
   init() {
-    InputGuard.init(); mpRechargeHook();
+    InputGuard.init(); mpRechargeHook(); Updater.init();
     if (mpUndoFreeSkins()) setTimeout(() => { try { UI.toast('Skins reset to your earned ones', 'info'); } catch (e) { } }, 1500);
     this.installHooks();
     fetch('rl-relay.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { this.relay = !!(j && j.relay); this.renderHome(); this.renderAccount(); Cloud.start(); }).catch(() => { this.relay = false; this.renderHome(); this.renderAccount(); });
@@ -20283,7 +20335,7 @@ const Friends = {
   connect() {
     let ws; try { ws = new WebSocket(this.wsUrl()); } catch (e) { return; }
     this.ws = ws; this.up = false;
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'pres', tok: Cloud.auth.tok }));
+    ws.onopen = () => { ws.send(JSON.stringify({ t: 'pres', tok: Cloud.auth.tok })); Updater.check(); };   // (re)connected: a deploy restarts the server, so look for a new build
     ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } this.onMsg(m); };
     ws.onclose = () => {
       if (this.ws !== ws) return; this.ws = null; this.up = false;
