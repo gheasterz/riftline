@@ -71,6 +71,7 @@ img{max-width:100%}
 .ab .ch{position:absolute;bottom:4px;right:8px;display:flex;gap:3px}
 .ab .ch i{width:5px;height:5px;background:var(--bone);transform:rotate(45deg)}
 .ab .ch i.off{background:#3c4c58}
+.ab .rc{position:absolute;left:8px;right:8px;bottom:12px;height:3px;background:rgba(255,255,255,.14);display:none}.ab .rc.on{display:block}.ab .rc i{display:block;height:100%;width:0;background:#7fe3ff;box-shadow:0 0 6px #7fe3ff}
 .ab.empty svg{opacity:.3}
 .ab.armed{box-shadow:inset 0 -3px 0 var(--gold)}
 .ab:not(.empty){box-shadow:inset 0 2px 0 var(--hacc,#3fa9ff)}.ab.armed{box-shadow:inset 0 -3px 0 var(--gold),inset 0 2px 0 var(--hacc,#3fa9ff)}
@@ -2156,7 +2157,7 @@ const AGENTS = {
     abilities: {
       C: { name: 'Scout Drone', kind: 'drone', cost: 400, max: 1, p: { mode: 'fly', dur: 7, tag: 'reveal' }, ai: 'info', desc: 'Pilot a drone for 7s. Enemies it sees are revealed; click to tag them.' },
       Q: { name: 'Shock Arrow', kind: 'frag', cost: 150, max: 2, p: { dmg: 75, r: 4.2, impact: true, bounces: 1, speed: 30, style: 'shock' }, ai: 'frag', desc: 'Fire an arrow that bounces once and detonates in an electric blast.' },
-      E: { name: 'Ping Arrow', kind: 'recon', cost: 0, max: 1, free: 1, p: { pulses: 2, r: 30, speed: 38 }, ai: 'info', desc: 'Fire an arrow that pulses twice, revealing enemies in its line of sight.' },
+      E: { name: 'Ping Arrow', kind: 'recon', cost: 0, max: 1, free: 1, recharge: 'time', rechargeT: 40, p: { pulses: 2, r: 30, speed: 38 }, ai: 'info', desc: 'Fire an arrow that pulses twice, revealing enemies in its line of sight. Recharges every 40 s.' },
       X: { name: 'Railstorm', kind: 'rail', points: 8, p: { beams: 3, dmg: 80 }, ai: 'ult-self', desc: 'Fire three wall-piercing energy beams down your aim.' },
     }
   },
@@ -2166,7 +2167,7 @@ const AGENTS = {
     abilities: {
       C: { name: 'Aftershock', kind: 'frag', cost: 200, max: 1, p: { dmg: 60, r: 3.8, fuse: 1.2, bounces: 1, pulses: 3, speed: 16 }, ai: 'frag', desc: 'Throw a charge that erupts three times, clearing corners.' },
       Q: { name: 'Quake', kind: 'revealCone', cost: 200, max: 2, p: { len: 24, w: 6, daze: 3 }, ai: 'concuss', desc: 'Send a shockwave 24m forward through walls. Enemies hit are dazed.' },
-      E: { name: 'Flashpoint', kind: 'flashPop', cost: 0, max: 1, free: 1, p: { range: 14, delay: 0.6, dur: 2.0, thru: true }, ai: 'flash', desc: 'Blast a flash up to 14m ahead, even through a wall.' },
+      E: { name: 'Flashpoint', kind: 'flashPop', cost: 0, max: 1, free: 1, recharge: 'time', rechargeT: 35, p: { range: 14, delay: 0.6, dur: 2.0, thru: true }, ai: 'flash', desc: 'Blast a flash up to 14m ahead, even through a wall. Recharges every 35 s.' },
       X: { name: 'Rupture', kind: 'wave', points: 8, p: { len: 42, w: 11, daze: 3.5, slow: 3, reveal: 0 }, ai: 'ult-info', desc: 'Rupture the ground in a huge strip through walls: daze and slow everyone caught.' },
     }
   },
@@ -2176,7 +2177,7 @@ const AGENTS = {
     abilities: {
       C: { name: 'Kite Drone', kind: 'drone', cost: 300, max: 1, p: { dur: 6, tag: 'daze' }, ai: 'info', desc: 'Fly a bird-drone for 6s. It reveals enemies; click to daze one.' },
       Q: { name: 'Flock', kind: 'flash', cost: 250, max: 2, p: { fuse: 0.55, dur: 2.0, speed: 16 }, ai: 'flash', desc: 'Send a burst of birds that flash anyone looking at them.' },
-      E: { name: 'Seeker', kind: 'recon', cost: 0, max: 1, free: 1, p: { pulses: 2, r: 26, speed: 26 }, ai: 'info', desc: 'Throw a feather beacon that pulses twice to reveal enemies.' },
+      E: { name: 'Seeker', kind: 'recon', cost: 0, max: 1, free: 1, recharge: 'time', rechargeT: 40, p: { pulses: 2, r: 26, speed: 26 }, ai: 'info', desc: 'Throw a feather beacon that pulses twice to reveal enemies. Recharges every 40 s.' },
       X: { name: 'Murmuration', kind: 'globalReveal', points: 7, p: { pulses: 3, interval: 2.2 }, ai: 'ult-info', desc: 'Reveal every enemy on the map three times.' },
     }
   },
@@ -2196,7 +2197,7 @@ const AGENTS = {
     abilities: {
       C: { name: 'Crawler', kind: 'drone', cost: 250, max: 1, p: { mode: 'runner', speed: 9, dur: 5, r: 5, daze: 3, hp: 80 }, ai: 'info', desc: 'Take control of a mechanical hound that charges forward. Steer it, then click to leap and daze everyone it lands near.' },
       Q: { name: 'Spotlight', kind: 'flash', cost: 250, max: 2, p: { fuse: 0.6, dur: 1.9, speed: 16 }, ai: 'flash', desc: 'Throw a strobe that flashes anyone facing it.' },
-      E: { name: 'Survey Pulse', kind: 'radar', cost: 0, max: 1, free: 1, p: { r: 20, delay: 1, dur: 2.5 }, ai: 'info', desc: 'After 1s, reveal enemies within 20m of you, through walls.' },
+      E: { name: 'Survey Pulse', kind: 'radar', cost: 0, max: 1, free: 1, recharge: 'time', rechargeT: 40, p: { r: 20, delay: 1, dur: 2.5 }, ai: 'info', desc: 'After 1s, reveal enemies within 20m of you, through walls. Recharges every 40 s.' },
       X: { name: 'Tracer Swarm', kind: 'seekers', points: 7, p: { count: 3, effect: 'vuln', dur: 5 }, ai: 'ult-info', desc: 'Launch three seekers that hunt enemies, revealing them and making them take double damage for 5s.' },
     }
   },
@@ -2259,7 +2260,7 @@ const AGENTS = {
     abilities: {
       C: { name: 'Shadowstep', kind: 'shadowStep', cost: 100, max: 2, p: { range: 12, windup: 1 }, ai: 'mobility', desc: 'After a 1s wind-up, teleport to the point you aim at, up to 12m away.' },
       Q: { name: 'Dread Veil', kind: 'nearsight', cost: 300, max: 1, p: { len: 22, w: 4, dur: 2.2 }, ai: 'flash', desc: 'Throw a shadow that passes through walls; enemies it touches are nearsighted for 2.2s.' },
-      E: { name: 'Umbral Cover', kind: 'shadowSmoke', cost: 150, max: 2, free: 1, p: { r: 4.2, dur: 15, range: 40, place: 'shadow', color: 0x24204a }, ai: 'smoke', desc: 'Enter the shadow view: a marker passes through walls, the wheel sets its range. Click to place a 15s smoke.' },
+      E: { name: 'Umbral Cover', kind: 'shadowSmoke', cost: 150, max: 2, free: 1, recharge: 'time', rechargeT: 30, p: { r: 4.2, dur: 15, range: 40, place: 'shadow', color: 0x24204a }, ai: 'smoke', desc: 'Enter the shadow view: a marker passes through walls, the wheel sets its range. Click to place a 15s smoke. Recharges every 30 s (up to two charges).' },
       X: { name: 'Through the Gloom', kind: 'shadowTP', points: 7, p: { channel: 3, place: 'map', multi: 1, range: 999 }, ai: 'ult-self', desc: 'Pick anywhere on the tactical map. For 3s you are an unseen shade you cannot shoot from, then you arrive.' },
     }
   },
@@ -2319,7 +2320,7 @@ const AGENTS = {
     abilities: {
       C: { name: 'Frag Charge', kind: 'frag', cost: 200, max: 1, p: { dmg: 80, r: 4.5, fuse: 1.6, bounces: 3, speed: 16 }, ai: 'frag', desc: 'Throw a charge that sticks to the floor and pulses explosive damage.' },
       Q: { name: 'Flash Drive', kind: 'flash', cost: 250, max: 2, p: { fuse: 1.0, dur: 2.0, speed: 15, curve: 1 }, ai: 'flash', desc: 'Throw a flash grenade.' },
-      E: { name: 'Null Point', kind: 'suppress', cost: 0, max: 1, free: 1, p: { r: 7, dur: 8, speed: 20 }, ai: 'info', desc: 'Throw a blade that suppresses everyone near where it sticks: no abilities for 8s.' },
+      E: { name: 'Null Point', kind: 'suppress', cost: 0, max: 1, free: 1, recharge: 'time', rechargeT: 40, p: { r: 7, dur: 8, speed: 20 }, ai: 'info', desc: 'Throw a blade that suppresses everyone near where it sticks: no abilities for 8s. Recharges every 40 s.' },
       X: { name: 'Null Override', kind: 'suppressPulse', points: 8, p: { r: 22, delay: 0.8, dur: 8, reveal: 2 }, ai: 'ult-zone', desc: 'Overload: pulse out and suppress every enemy within 22m.' },
     }
   },
@@ -11125,7 +11126,8 @@ const Bots = {
       if (ai.trade.hold) { this.holdMove(ag, dt, ai.trade.pos); inp.walk = true; return; }
       if (this.moveTo(ag, ai.trade.pos, { tol: 4 })) ai.trade = null; return;
     }
-    if (ai.lastKnown && now - ai.lastKnown.t < 2.5 && now - ai.lostT < 2.5) {
+    const hold = D.angleHold || 2.5;   // v52 RankIQ: low ranks look away from a lost contact fast, high ranks keep the angle
+    if (ai.lastKnown && now - ai.lastKnown.t < hold && now - ai.lostT < hold) {
       this.lookPoint(ag, tmpC.copy(ai.lastKnown.pos).lift(1.3), dt, D.turn * 0.6);
       const adv = Brain.adv[ag.team] || 0, clutch = G.mode.teamBased && Brain.alive[ag.team] === 1 && Brain.alive[1 - ag.team] >= 2;
       // up in numbers: everyone pushes the contact; in a clutch nobody chases, they hold and wait
@@ -11213,7 +11215,7 @@ const Bots = {
         if (ai.burst >= maxB * Math.max(1, def.rps / 10) * 2.5 && def.cls !== 'heavy') { ai.burst = 0; ai.strafeThisPause = Math.random() < D.strafe; ai.pauseT = now + (dist > 25 ? 0.35 : 0.22) + (ai.strafeThisPause ? rand(0.1, 0.22) : 0); }
       } else if (G.time >= w.nextFire) { inp.fireP = true; ai.strafeThisPause = def.cls !== 'sniper' && Math.random() < D.strafe * 0.6; ai.pauseT = now + (def.cls === 'sniper' ? 0.2 : 1 / def.rps * 0.4 + rand(0.05, 0.15)) + (ai.strafeThisPause ? rand(0.12, 0.25) : 0); }
     }
-    if (dist < 5 && D.strafe < 0.4 && Math.random() < 0.01) inp.crouch = true;
+    // v52: crouching is a per-fight commitment now (RankIQ: crouchSpray / crouchLate)
   },
   combatUtility(ag, t, dist) {
     const ai = ag.ai, now = G.time;
@@ -11515,7 +11517,8 @@ const Bots = {
       if (!gun && D.econIQ > 0.6) { ag.ai.wants = 'reaver'; }
       if (gun) P(gun); if (!P('heavy')) P('light'); abil(0); return;
     }
-    if (call === 'bonus') { if (c >= 1600) P(pick(['hornet', 'brute', 'hornet', 'mauler'])); P('light'); abil(0); return; }
+    if (call === 'buyup') { if (c >= 1600) P(pick(['hornet', 'brute', 'hornet', 'mauler'])); P('light'); abil(0); return; }   // round 2 after a pistol win
+    if (call === 'bonus') { if (ag.creds - 400 + lossPay >= ECON.fullBuy) P('light'); cheapAbil(); if (c >= 1100 + ECON.fullBuy - lossPay) P('sting'); return; }   // round 3 bonus: play on what you have
     if (call === 'half') {
       // spend down to what still guarantees a full buy after a loss
       const keep = Math.max(0, ECON.fullBuy - lossPay), budget = c - keep;
@@ -11556,7 +11559,7 @@ const Brain = {
     if (M.ot) return 'ot';
     if (M.isPistolRound()) return 'pistol';
     const mates = G.agents.filter(a => a.team === team), avg = M.teamAvgCreds(team), last = M.history[M.history.length - 1];
-    if (last && (M.round === 2 || M.round === M.halfAt + 2) && last.win === team) return 'bonus';
+    if (last && (M.round === 2 || M.round === M.halfAt + 2) && last.win === team) return 'buyup';   // v52: round 2 after a pistol win buys up (round 3 is the bonus round, RankIQ)
     const armed = mates.filter(a => a.alive !== false && a.weapons.primary).length, canFull = mates.filter(a => a.weapons.primary || a.creds >= ECON.fullBuy).length;
     if (canFull >= Math.ceil(mates.length * 0.6)) return 'full';                     // most of the team can rifle + heavy shield
     const lossPay = M.lossBonus(team), oppWin = M.score[1 - team] >= M.winTarget - 1;
@@ -11607,6 +11610,7 @@ const Brain = {
         // v46: most rounds are a straight one-site hit — the whole team picks a site at the start and goes there together
         // (no default spread, no lurker, no mid-control player, no fake); the rest keep the old default / lurk / fake play
         plan.oneSite = L.length > 1 && Math.random() < this.ONE_SITE; if (plan.oneSite) this.stats.oneSite = (this.stats.oneSite || 0) + 1;
+        if (plan.oneSite && RankIQ.ecoDefault(team)) { plan.oneSite = false; plan.ecoDefault = true; RankIQ.stats.ecoDefault++; }   // v52: an attacker save defaults, gathers info and farms orbs
         if (!plan.oneSite && D.lurk && bots.length >= 4 && L.length > 1 && Math.random() < D.lurk) { const c = order.filter(b => !b.hasCharge() && (b.A.role === 'Sentinel' || b.A.role === 'Duelist')); plan.lurker = c[c.length - 1] || null; }
         if (D.flank) plan.anchor = order.filter(b => b !== plan.lurker && !b.hasCharge()).reverse().find(b => b.A.role === 'Sentinel') || null;
         let ri = 0; for (const b of order) { if (b === plan.lurker) b.ai.role = 'lurk'; else if (b === plan.anchor) b.ai.role = 'anchor'; else b.ai.role = ['entry', 'trade', 'support', 'support'][Math.min(3, ri++)]; if (b.A.role === 'Controller' && b.ai.role === 'support') b.ai.role = 'smoke'; }
@@ -11700,7 +11704,8 @@ const Brain = {
         const k = b.ai.lane && b.ai.lane.site === plan.site && S.atkCh[b.ai.lane.choke] ? cpos(S.atkCh[b.ai.lane.choke].c) : choke;
         // disciplined: each piece goes out once this bot reaches its own entrance (or the clock forces it); otherwise on the call
         const st = cpos(S.stage[Lanes.choke(plan, b, S) % Math.max(1, S.stage.length)] || S.center), atDoor = () => b.pos.distanceTo(st) < 8 || b.pos.distanceTo(k) < 10;
-        const go = (d, fn) => hold ? this.whenReady(b, d, atDoor, 6, fn) : this.later(b, d, fn), keep = hold && Math.random() < (D.utilKeep || 0) ? 1 : 0;
+        const nearDoor = () => b.pos.distanceTo(st) < 16 || b.pos.distanceTo(k) < 18;   // v52: even undisciplined bots don't throw it from spawn
+        const go = (d, fn) => this.whenReady(b, d, hold ? atDoor : nearDoor, hold ? 6 : 4, fn), keep = hold && Math.random() < (D.utilKeep || 0) ? 1 : 0;
         go(rand(0.0, 0.4), () => { const want = SmokePlan.attack(plan, S, b); for (const q of want) { if (si >= 4) break; if (Bots.useTag(b, ['smoke'], q, { force: true, keep: keep && want.length < 2 ? 1 : 0 })) si++; else break; } });
         go(rand(0.4, 0.8), () => Bots.useTag(b, ['info', 'ult-info'], center.clone()));
         go(rand(0.6, 1.0), () => Bots.useTag(b, ['wall', 'ult-zone'], center.clone()));
@@ -11769,7 +11774,8 @@ const Brain = {
         else if (plan.phase === 'set') {
           const S = this.site(plan.site), stagers = bots.filter(b => b !== plan.lurker);
           const near = stagers.filter(b => S.stage.some(s => b.pos.distanceTo(cpos(s)) < 9)).length;
-          if (near >= Math.max(1, stagers.length - 1) || now - plan.setAt > 14 || M.timeLeft() < 38) this.exec(plan, bots);
+          const setFor = Math.min(now - plan.setAt, M.liveTime());   // v52: a plan made in the buy phase starts its clock at the barrier drop
+          if (near >= Math.max(1, stagers.length - 1) || setFor > 14 || M.timeLeft() < 38) this.exec(plan, bots);
         } else if (plan.phase === 'exec') {
           // a stopped hit: two down before the plant → rotate to the softer site while there is time
           const carrier = G.agents.find(a => a.team === team && a.alive && a.hasCharge());
@@ -12531,13 +12537,15 @@ const Tactics = {
   // ---------------------------------------------------------------- defensive setups
   defenseSetup(plan, bots, team) {
     const D = Bots.D, L = World.siteLetters, m = this.memFor(team), A = D.adapt || 0, V = D.variety || 0;
-    const tot = L.reduce((s, x) => s + (m.hits[x] || 0), 0), pred = tot > 0.9 ? L.slice().sort((a, b) => (m.hits[b] || 0) - (m.hits[a] || 0))[0] : null;
+    const tot = L.reduce((s, x) => s + (m.hits[x] || 0), 0); let pred = tot > 0.9 ? L.slice().sort((a, b) => (m.hits[b] || 0) - (m.hits[a] || 0))[0] : null;
     const conc = pred ? (m.hits[pred] || 0) / tot : 0, last = m.setups.slice(-2), lastType = last.length ? last[last.length - 1].type : null;
     const losing = last.length === 2 && last.every(s => !s.won), earlyHeavy = L.some(s => (m.early[s] || 0) > 1.1);
     const W = { standard: 1.4, stack: pred && L.length > 1 && bots.length >= 4 ? A * (conc > 0.55 ? 1.8 : 0.25) : 0, retake: L.length > 1 ? A * (0.25 + (earlyHeavy ? 0.9 : 0)) : 0, forward: 0.35 * V };
     if (losing && lastType) { W[lastType] *= 0.2; if (lastType === 'standard') W.standard = 0.3; }
     else if (lastType && last[last.length - 1].won && W[lastType]) W[lastType] *= 1 + 0.5 * (1 - V);
     if (A < 0.05) { W.stack = 0; W.retake = 0; }
+    // v52 RankIQ: a defender save round (pistols) plays unconventional — stack one site and hold close corners
+    if (L.length > 1 && RankIQ.ecoStack(team, bots.length)) { if (!pred) pred = pick(L); for (const k in W) W[k] = 0; W.stack = 1; plan.ecoStack = true; RankIQ.stats.ecoStack++; }
     let type = 'standard', r = Math.random() * Object.values(W).reduce((s, x) => s + x, 0);
     for (const k in W) { if ((r -= W[k]) <= 0) { type = k; break; } }
     plan.setup = type; plan.pred = pred; if (this.cur) this.cur.setup = type; this.stats.setups[type] = (this.stats.setups[type] || 0) + 1;
@@ -12557,7 +12565,7 @@ const Tactics = {
       if (s === 'M') { grp.forEach((b, i) => { const mm = PosVariety.pickMid(b, i); b.ai.hold = { site: 'M', pos: cpos(mm.p), look: cpos(mm.look).lift(1.45) }; b.ai.holdKey = null; }); continue; }
       const bias = this.catBias(type, s, m, A, grp.length);
       grp.forEach((b, i) => {
-        const fwd = type === 'forward' && i === 0 && Math.random() < 0.8;
+        const fwd = type === 'forward' && i === 0 && Math.random() < 0.8 && RankIQ.mayPush(b);   // v52: no forward push without an escape (disciplined ranks)
         this._who = b; const h = this.pickHold(team, s, taken, fwd ? { push: 4, std: -1, off: -1, deep: -3, perch: -1, retake: -4 } : bias, i > 0 && Math.random() < D.crossfire); this._who = null;
         if (!h) return;
         PosVariety.remember(b, h.key); taken.push(h); b.ai.hold = this.holdObj(s, h); b.ai.holdKey = h.key; this.holdMem(team, h.key).used = G.mode.round;
@@ -13457,6 +13465,274 @@ const PostPlan = {
     if (!ai.ppEntryUtil && Math.random() < iq) { const ti = this.threatEntry(ag, F); if (ti >= 0 && F.entries[ti].distanceTo(ag.pos) < 30) { if (Bots.useTag(ag, ['slow', 'concuss', 'wall'], F.entries[ti].clone().setY(0), { keep: 1 })) { ai.ppEntryUtil = true; this.stats.stallThrows++; } } }
   },
 };
+// ============================================================ v52 RANK IQ: one 0..1 skill curve behind every tactical behaviour
+// Every bot behaviour reads Bots.D, which is one of four tier rows (Easy / Medium / Hard / Radiant) or, in ranked, a blend
+// of two neighbouring rows by the lobby's rank (DiffBlend). v52 gives each row a single `iq` (Easy 0.08 ≈ Iron–Bronze,
+// Medium 0.40 ≈ Silver–Gold, Hard 0.72 ≈ Platinum–Ascendant, Radiant 1.0 ≈ Immortal–Radiant) and derives the new tactical
+// parameters below from it with one curve each, so a blended rank gets a smooth value for all of them at once.
+//
+//   RankIQ.CURVES  parameter → [value at iq 0, value at iq 1, shape]   (value = lo + (hi − lo)·iq^shape)
+//   RankIQ.derive  iq → { parameter: value } — written onto each DIFF row at load, blended by DiffBlend like the rest
+//
+// The behaviours (each a small executor that reads its parameter from Bots.D; none of them owns any scaling of its own):
+//   Fight     crouch-spray commitment (≈30% of fights on average; low ranks crouch from the first bullet, high ranks only
+//             mid-spray at close range and otherwise strafe-burst)
+//   Swing     flash / recon / drone a fresh contact before swinging it instead of dry-peeking
+//   Gate      no utility in the opening seconds of the live round (except at a confirmed contact), none at all once every
+//             enemy is dead; recon is aimed into open floor rather than the nearest wall
+//   Retake    a controller smokes the spike as soon as the retake has partial control of the site
+//   Ults      each ultimate has a phase (start / site / stall / info / fight); disciplined bots spend it in that phase
+//   Eco       pistol-loss save, pistol-win buy-up, round-3 bonus; defender saves stack a site, attacker saves default and
+//             farm orbs; low ranks drift off the plan
+//   Push      disciplined defenders only take a forward push with an escape in their kit
+// Existing rank-scaled systems keep their own tuned tables (smokeIQ / postIQ / clearIQ in SmokeAI, timeIQ / plantIQ in
+// SpikeIQ, PostPlan's cover field, UltBrain's value test, utilHold / threshUtil in the execute); they are keyed to the same
+// tiers, so `iq` is the one dial behind all of them. RankIQ.matrix() prints the whole table.
+const RankIQ = {
+  TIER_IQ: [0.08, 0.4, 0.72, 1],
+  CURVES: {
+    crouchSpray: [0.62, 0.06, 1],     // chance to commit to a crouch-spray in a rifle / SMG fight (tiers ≈ .58 .40 .22 .06 → mean ≈ .31)
+    crouchLate: [0, 1, 1],            // how much the crouch waits for the first bullets / a close fight
+    utilSwing: [0.04, 0.95, 1],       // use flash / recon / drone on a fresh contact before swinging it
+    angleHold: [0.7, 4.2, 1],         // seconds the crosshair stays on a lost contact's angle
+    wasteGuard: [0.15, 1, 1],         // no utility once every enemy is dead
+    openDelay: [3, 9, 1],             // seconds of live round before non-contact utility goes out
+    scanOpen: [0, 1, 1],              // recon aimed into open floor, not at a wall
+    spikeSmoke: [0, 0.95, 1.2],       // retake: smoke the spike once the site is partly ours
+    ultPhase: [0.12, 1, 1],           // ultimates spent in their phase
+    ecoDisc: [0.25, 1, 1],            // follow the pistol / buy-up / bonus round flow
+    ecoPlay: [0, 0.85, 1],            // save-round plays: defender stack, attacker default + orb farm
+    pushRestraint: [0.1, 1, 1],       // defenders skip forward pushes without an escape
+  },
+  // v52 aim nerf: peeking a Diamond+ bot got you tapped before you could react. Every tier is a little slower and looser,
+  // the top tiers most: reaction +5…10%, aim error +5…10%, head ratio −5…10%, hit-snap −5…10% (scaled by iq).
+  AIM_NERF: { lo: 0.05, hi: 0.1 },
+  derive(iq) { const o = {}; for (const k in this.CURVES) { const [lo, hi, sh] = this.CURVES[k]; o[k] = lo + (hi - lo) * Math.pow(iq, sh || 1); } return o; },
+  get iq() { const D = Bots.D; return D && D.iq != null ? D.iq : 0.5; },
+  matrix() { const rows = DIFF.map(d => Object.assign({ tier: d.name, iq: d.iq }, ...Object.keys(this.CURVES).map(k => ({ [k]: +d[k].toFixed(2) })))); return rows; },
+  stats: { fights: 0, crouchCommits: 0, crouchUsed: 0, swingUtil: 0, swingDry: 0, earlyBlocked: 0, wasteBlocked: 0, scansMoved: 0, spikeSmokes: 0, ultHeld: 0, ultStart: 0, ultStall: 0, ultSite: 0, ecoStack: 0, ecoDefault: 0, buyUp: 0, bonus: 0, pushBlocked: 0, recharges: 0 },
+  // ------------------------------------------------ helpers
+  liveT() { const M = G.mode; return M && M.phase === 'live' && M.liveTime ? M.liveTime() : 99; },
+  enemiesAlive(ag) { let n = 0; for (const a of G.agents) if (a.alive && a.team !== ag.team) n++; return n; },
+  hasTag(ag, tags) { for (const k of ['C', 'Q', 'E']) { const ab = ag.A.abilities[k]; if (tags.includes(ab.ai) && Abil.ready(ag, k) && !ag.abilState[k]) return true; } return false; },
+  ESCAPE: ['dash', 'blink', 'dismiss', 'anchor', 'gate', 'phase', 'shadowStep', 'blastJump', 'updraft'],
+  hasEscape(ag) { for (const k of ['C', 'Q', 'E']) { const ab = ag.A.abilities[k]; if (this.ESCAPE.includes(ab.kind) && (ag.charges[k] > 0 || ab.free)) return true; } const X = ag.A.abilities.X; return X.kind === 'shadowTP' || X.kind === 'phase'; },
+  // openness of a cell: walkable cells within 3 (cached per layout) — recon wants a lot of floor around it
+  _open: null, _openSig: null,
+  openAt(x, z) {
+    if (this._openSig !== World.layoutSig || !this._open) { this._openSig = World.layoutSig; this._open = new Uint8Array(GW * GH); for (let zz = 0; zz < GH; zz++) for (let xx = 0; xx < GW; xx++) { if (!World.isWalkCell(xx, zz)) continue; let n = 0; for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) if (World.isWalkCell(xx + dx, zz + dz)) n++; this._open[zz * GW + xx] = n; } }
+    return x >= 0 && z >= 0 && x < GW && z < GH ? this._open[z * GW + x] : 0;
+  },
+  // move a recon point onto the most open floor near it that the thrower can see (high iq); low iq drifts toward a wall
+  scanPoint(ag, tgt) {
+    if (!tgt || !World.cellOf) return tgt;
+    const [cx, cz] = World.cellOf(tgt.x, tgt.z), D = Bots.D, eye = ag.eye(tmpD);
+    if (Math.random() < D.scanOpen) {
+      let best = null, bs = this.openAt(cx, cz) + 0.5;
+      for (let dz = -5; dz <= 5; dz++) for (let dx = -5; dx <= 5; dx++) { const x = cx + dx, z = cz + dz, s = this.openAt(x, z) - Math.hypot(dx, dz) * 0.4; if (s > bs) { const p = World.center(x, z, new V3()); if (World.los(eye, tmpC.copy(p).lift(1.2))) { bs = s; best = p; } } }
+      if (best) { this.stats.scansMoved++; return best.lift(0.3); }
+      return tgt;
+    }
+    // undisciplined: the dart sticks on the nearest wall cell to where it was aimed
+    for (let r = 1; r <= 3; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { const x = cx + dx, z = cz + dz; if (x > 0 && z > 0 && x < GW - 1 && z < GH - 1 && !World.isWalkCell(x, z)) return World.center(x, z, new V3()).lift(1.4); }
+    return tgt;
+  },
+  // ------------------------------------------------ Gate: every bot utility cast goes through here
+  gate(ag, tags, tgt, opts) {
+    const M = G.mode, ai = ag.ai, D = Bots.D; if (!M || !ai || !M.teamBased || BuySetup.active()) return true;
+    const live = M.phase === 'live' || M.phase === 'planted', harmless = tags.every(t => ['stim', 'regen', 'heal', 'healAlly', 'speed', 'mobility'].includes(t));
+    if (!live || harmless) return true;
+    if (ai.gateRound !== M.round) { ai.gateRound = M.round; ai.openDelay = D.openDelay * rand(0.8, 1.25); ai.wasteRoll = Math.random() < D.wasteGuard; }
+    if (ai.wasteRoll && this.enemiesAlive(ag) === 0) { this.stats.wasteBlocked++; return false; }
+    if (M.phase === 'live' && this.liveT() < ai.openDelay && !(opts && opts.contact)) {
+      const k = Bots.freshIntel ? Bots.freshIntel(ag, 3) : null;
+      const nearTgt = tgt && tgt.x != null && Brain.knownNear && Brain.knownNear(ag.team, tgt, 18, 3) > 0;
+      if ((!k || k.pos.distanceTo(ag.pos) > 26) && !nearTgt) { this.stats.earlyBlocked++; return false; }
+    }
+    return true;
+  },
+  // ------------------------------------------------ Swing: utility on a fresh contact before peeking it
+  preSwing(ag) {
+    const ai = ag.ai, M = G.mode, now = G.time, D = Bots.D;
+    if (ai.target || !M.teamBased || !G.mode.abilities || !(M.phase === 'live' || M.phase === 'planted') || now < (ai.swingUtilT || 0)) return;
+    ai.swingUtilT = now + 0.5;
+    const k = Bots.freshIntel ? Bots.freshIntel(ag, 2.5) : null; if (!k) return;
+    const d = k.pos.distanceTo(ag.pos); if (d > 24 || d < 4) return;
+    if (World.los(ag.eye(tmpD), tmpC.set(k.pos.x, k.pos.y + 1.4, k.pos.z))) return;   // already in sight: that's a fight, not a swing
+    const key = k.pos.x.toFixed(0) + ',' + k.pos.z.toFixed(0); if (ai.swingKey === key) return; ai.swingKey = key;
+    if (!this.hasTag(ag, ['flash', 'info', 'concuss'])) return;
+    if (Math.random() >= D.utilSwing) { this.stats.swingDry++; ai.swingUtilT = now + 4; return; }
+    const p = k.pos.clone().lerp(ag.pos, 0.25).lift(1.8);
+    const used = Bots.useTag(ag, ['flash', 'concuss'], p, { force: true, contact: true }) || Bots.useTag(ag, ['info'], k.pos.clone(), { force: true, contact: true });
+    if (used) { this.stats.swingUtil++; ai.swingUtilT = now + 5; ai.swingHoldU = now + 0.55; }
+  },
+  // ------------------------------------------------ Retake: smoke the spike once the site is partly ours
+  retakeSmoke() {
+    const M = G.mode; if (M.phase !== 'planted' || !M.charge || M.charge.state !== 'planted') return;
+    const sp = M.charge.pos || (M.charge.mesh && M.charge.mesh.position); if (!sp) return;
+    for (let team = 0; team < 2; team++) {
+      if (M.sides[team] !== 'def') continue;
+      const key = M.round + ':' + team; if (this._spikeSmoked === key) continue;
+      const D = Bots.D; if (this._spikeRoll !== key) { this._spikeRoll = key; this._spikeWill = Math.random() < D.spikeSmoke; }
+      if (!this._spikeWill) continue;
+      const ours = G.agents.filter(a => a.alive && a.team === team && a.pos.distanceTo(sp) < 12).length;
+      const theirs = Brain.knownNear ? Brain.knownNear(team, sp, 9, 3) : 0;
+      if (!ours || theirs) continue;
+      if (SmokeAI.smokes && SmokeAI.smokes().some(z => Math.hypot(z.pos.x - sp.x, z.pos.z - sp.z) < (z.r || 4) * 0.8)) { this._spikeSmoked = key; continue; }
+      for (const b of G.agents) { if (!b.alive || !b.ai || b.team !== team || b.pos.distanceTo(sp) > 45) continue; if (Bots.useTag(b, ['smoke'], sp.clone(), { force: true, contact: true })) { this._spikeSmoked = key; this.stats.spikeSmokes++; Brain.say && Brain.say(team, b, 'Smoking the spike — defuse under it', true); break; } }
+    }
+  },
+  // ------------------------------------------------ Ults: one phase per ultimate
+  // start: buff / weapon ults popped to hold or take space early (Dray, Aegis and the other weapon ults)
+  // site:  zone ults that take or hold a site — on the execute or the retake (Vexa, Mire, …)
+  // stall: area ults that deny a defuse or a plant — post-plant / retake (Vanta, Salvo, …)
+  // info:  reveals before the execute / retake · fight: personal ults in a gunfight · revive: after a teammate falls
+  PHASE_BY_NAME: { Dray: 'start', Aegis: 'start', Vexa: 'site', Mire: 'site', Vanta: 'stall', Salvo: 'stall' },
+  phaseOf(ag) {
+    const X = ag.A.abilities.X, n = this.PHASE_BY_NAME[ag.A.name]; if (n) return n;
+    return { 'ult-weapon': 'start', 'ult-zone': 'site', 'ult-area': 'stall', 'ult-info': 'info', 'ult-revive': 'revive' }[X.ai] || 'fight';
+  },
+  ultNow(ag) {
+    const M = G.mode, plan = Brain.plans && Brain.plans[ag.team], ph = this.phaseOf(ag), side = M.sideOf(ag), lt = this.liveT();
+    switch (ph) {
+      case 'start': return M.phase === 'live' && lt < 25 || !!ag.ai.target;
+      case 'site': return side === 'atk' ? !!(plan && (plan.phase === 'exec' || M.phase === 'planted')) : M.phase === 'planted' || (Brain.knownNear && Brain.knownNear(ag.team, ag.pos, 25, 3) >= 2);
+      case 'stall': return side === 'atk' ? M.phase === 'planted' && !!M.defuser || !!(plan && plan.phase === 'exec') : M.phase === 'planted';
+      case 'info': return side === 'atk' ? !!(plan && (plan.phase === 'set' || plan.phase === 'exec')) : M.phase === 'planted' || lt > 20;
+      default: return true;
+    }
+  },
+  ultTick() {
+    const M = G.mode; if (!M.abilities || !(M.phase === 'live' || M.phase === 'planted')) return;
+    for (const b of G.agents) {
+      if (!b.alive || !b.ai || !Abil.ready(b, 'X') || b.ai.target) continue;
+      const ph = this.phaseOf(b), D = Bots.D; if (b.ai.ultRollR !== M.round) { b.ai.ultRollR = M.round; b.ai.ultDisc = Math.random() < D.ultPhase; }
+      if (!b.ai.ultDisc || !this.ultNow(b)) continue;
+      const sp = M.charge && M.charge.state === 'planted' ? (M.charge.pos || M.charge.mesh.position) : null;
+      if (ph === 'start' && M.phase === 'live' && this.liveT() > 1.5 && this.liveT() < 25 && Math.random() < 0.25) {
+        const look = b.ai.hold ? b.ai.hold.look : b.pos.clone().add(new V3(-Math.sin(b.yaw) * 10, 1.4, -Math.cos(b.yaw) * 10));
+        if (UltBrain.allow(b, look) && Abil.use(b, 'X', look.clone())) this.stats.ultStart++;
+      } else if (ph === 'stall' && sp && M.sideOf(b) === 'atk' && M.defuser && b.pos.distanceTo(sp) < 60) {
+        if (UltBrain.allow(b, sp) && Abil.use(b, 'X', sp.clone())) this.stats.ultStall++;
+      } else if (ph === 'site' && sp && M.sideOf(b) === 'def' && b.pos.distanceTo(sp) < 30 && Brain.knownNear && Brain.knownNear(b.team, sp, 14, 4) >= 1) {
+        if (UltBrain.allow(b, sp) && Abil.use(b, 'X', sp.clone())) this.stats.ultSite++;
+      }
+    }
+  },
+  // ------------------------------------------------ Eco
+  // round 2: the pistol winner buys up, the loser saves; round 3: a team that won both plays the bonus round on what it has
+  econAdjust(team, call) {
+    const M = G.mode, D = Bots.D; if (!M || !M.history || call === 'pistol' || call === 'ot') return call;
+    const half0 = M.round > M.halfAt ? M.halfAt : 0, r = M.round - half0, H = M.history.slice(half0);
+    if (Math.random() >= D.ecoDisc) return call;   // low ranks drift off the flow (Bots.callFor adds more chaos per bot)
+    if (r === 2 && H[0]) { if (H[0].win === team) { this.stats.buyUp++; return 'buyup'; } return call === 'full' ? call : 'save'; }
+    if (r === 3 && H[0] && H[1] && H[0].win === team && H[1].win === team) { this.stats.bonus++; return 'bonus'; }
+    return call;
+  },
+  ecoStack(team, n) { const c = Brain.econ && Brain.econ[team]; return (c === 'save') && n >= 4 && Math.random() < Bots.D.ecoPlay; },
+  ecoDefault(team) { const c = Brain.econ && Brain.econ[team]; return c === 'save' && Math.random() < Bots.D.ecoPlay; },
+  mayPush(ag) { if (this.hasEscape(ag) || Math.random() >= Bots.D.pushRestraint) return true; this.stats.pushBlocked++; return false; },
+};
+// ------------------------------------------------ the matrix onto the tier rows, plus the aim nerf
+DIFF.forEach((d, i) => {
+  d.iq = RankIQ.TIER_IQ[i]; Object.assign(d, RankIQ.derive(d.iq));
+  const n = RankIQ.AIM_NERF.lo + (RankIQ.AIM_NERF.hi - RankIQ.AIM_NERF.lo) * d.iq;
+  d.react *= 1 + n; d.err *= 1 + n; d.head *= 1 - n; d.hitSnap *= 1 - n; d.hitDelay *= 1 + n;
+});
+DiffBlend.cache && DiffBlend.cache.clear();
+
+// ------------------------------------------------ Fight: crouch-spray commitment per engagement
+{ const fight = Bots.fight; Bots.fight = function (ag, dt, noMove) {
+    const ai = ag.ai, D = this.D, w = ag.weapon(), def = w.def;
+    if (ai.csTarget !== ai.target) { ai.csTarget = ai.target; ai.csAt = G.time; ai.csShots = 0; if (def.auto) RankIQ.stats.fights++; ai.crouchCommit = !!def.auto && Math.random() < D.crouchSpray; if (ai.crouchCommit) RankIQ.stats.crouchCommits++; }
+    if (ai.crouchCommit) ai.strafeThisPause = false;   // committed: no ADAD between bursts
+    const r = fight.call(this, ag, dt, noMove);
+    if (ai.crouchCommit && ag.input.fire && ai.target) {
+      const dist = ag.pos.distanceTo(ai.target.pos); ai.csShots++;
+      // low ranks drop from the first bullet at any range; high ranks only after the first few bullets and only up close
+      const late = D.crouchLate, after = Math.round(late * 4), maxD = lerp(40, 16, late);
+      if (ai.csShots > after && dist < maxD) { ag.input.crouch = true; ag.input.r = 0; RankIQ.stats.crouchUsed++; }
+    }
+    return r;
+  }; }
+// ------------------------------------------------ Gate + scan on every bot utility cast
+{ const ut = Bots.useTag; Bots.useTag = function (ag, tags, tgt, opts) {
+    if (ag.ai && !RankIQ.gate(ag, tags, tgt, opts)) return null;
+    if (tgt && ag.ai && tags.includes('info') && G.mode.teamBased && G.mode.phase !== 'buy') {
+      const k = ['C', 'Q', 'E'].find(k => ag.A.abilities[k].ai === 'info' && Abil.ready(ag, k)), kind = k && ag.A.abilities[k].kind;
+      if (kind === 'recon' || kind === 'radar') tgt = RankIQ.scanPoint(ag, tgt.clone ? tgt.clone() : tgt);
+    }
+    return ut.call(this, ag, tags, tgt, opts);
+  }; }
+// ------------------------------------------------ Swing: before each bot's own drive
+{ const up = Bots.update; Bots.update = function (ag, dt) {
+    if (ag.ai && ag.alive && G.mode && G.mode.teamBased) { RankIQ.preSwing(ag); if (G.time < (ag.ai.swingHoldU || 0) && !ag.ai.target) { ag.input.f = 0; ag.input.r = 0; } }
+    return up.call(this, ag, dt);
+  }; }
+// ------------------------------------------------ Ults: phase discipline on every proposed use
+{ const al = UltBrain.allow; UltBrain.allow = function (ag, tgt, opts) {
+    const r = al.call(this, ag, tgt, opts); if (!r || !ag.ai || !G.mode.teamBased) return r;
+    const M = G.mode; if (ag.ai.ultRollR !== M.round) { ag.ai.ultRollR = M.round; ag.ai.ultDisc = Math.random() < Bots.D.ultPhase; }
+    if (ag.ai.ultDisc && !RankIQ.ultNow(ag) && !(ag.ai.target && RankIQ.phaseOf(ag) === 'fight')) { RankIQ.stats.ultHeld++; return false; }
+    return r;
+  }; }
+// ------------------------------------------------ Eco: the team call
+{ const ec = Brain.econCall; Brain.econCall = function (team) { return RankIQ.econAdjust(team, ec.call(this, team)); }; }
+// ------------------------------------------------ team tick (4 Hz with the brain)
+{ const bu = Brain.update; Brain.update = function () { const r = bu.apply(this, arguments); if (G.mode && G.mode.teamBased) { RankIQ.retakeSmoke(); RankIQ.ultTick(); } return r; }; }
+
+// ============================================================ RECHARGING ABILITIES
+// Valorant gives some signature abilities a cooldown instead of a price: the charge comes back on its own after a set time
+// (a Recon-style dart ≈ 40 s, a Dark-Cover-style smoke ≈ 30 s), and kill-based ones come back on kills. Kill recharges were
+// already here (recharge: 'kill' / 'kills2', in the damage code). AbilRecharge adds the timed kind:
+//   ability def  recharge: 'time', rechargeT: seconds — the charge refills one at a time up to `max`
+//   agent state  ag.rch[key] = seconds banked toward the next charge (part of the agent, like ag.charges, so anything that
+//                copies agent state carries it); it runs in the live and post-plant phases, resets each round with the
+//                round's free charges, and the HUD draws it as a fill meter under the ability's charge pips
+const AbilRecharge = {
+  stats: { refills: 0 },
+  update(dt) {
+    const M = G.mode; if (!M || !M.abilities) return;
+    const run = M.phase === 'live' || M.phase === 'planted' || !M.teamBased;
+    for (const a of G.agents) {
+      if (!a.A) continue; if (!a.rch || a.rchRound !== M.round) { a.rch = { C: 0, Q: 0, E: 0 }; a.rchRound = M.round; }
+      if (!run || !a.alive) continue;
+      for (const k of ['C', 'Q', 'E']) {
+        const ab = a.A.abilities[k]; if (ab.recharge !== 'time') continue;
+        if (a.charges[k] >= ab.max || a.abilState[k]) { a.rch[k] = 0; continue; }
+        a.rch[k] += dt;
+        if (a.rch[k] >= ab.rechargeT) { a.rch[k] = 0; a.charges[k]++; this.stats.refills++; RankIQ.stats.recharges++; if (a.isHuman && UI.toast) UI.toast(ab.name + ' recharged', 'info'); }
+      }
+    }
+  },
+  progress(a, k) { const ab = a.A.abilities[k]; return ab.recharge === 'time' && a.rch && a.charges[k] < ab.max ? Math.min(1, a.rch[k] / ab.rechargeT) : 0; },
+};
+{ const au = Abil.update; Abil.update = function (dt) { const r = au.call(this, dt); AbilRecharge.update(dt); return r; }; }
+
+// ============================================================ v52 Vertical site entrances: attacker vs defender side
+// World.analyze sorts a site's chokes into attacker and defender sides by distance-field thresholds tuned on the flat
+// Classic layouts. On the multi-level Vertical maps every choke landed on the attacker side, so a site had no defender
+// entrances at all: PostPlan could not tell "watches one retake entrance" from "exposed to every one", attackers could stage
+// at a defender door, and retakes had no entrances to come through. A choke that is further from the attacker spawn than
+// the site itself is a defender-side door; that rule is applied here, for Vertical maps only (Classic analysis untouched).
+{ const an = World.analyze; World.analyze = function () {
+    const r = an.apply(this, arguments);
+    if (this.vert && this.sites && this.atkD) {
+      const A = this.atkD, D = this.defD, at = c => A[c[1] * GW + c[0]];
+      for (const L of this.siteLetters) {
+        const S = this.sites[L]; if (!S || !S.chokes) continue;
+        const cA = at(S.center), atk = [], def = [];
+        for (const k of S.chokes) (at(k.c) > cA + 2 ? def : atk).push(k);
+        if (!atk.length && def.length) atk.push(def.sort((a, b) => at(a.c) - at(b.c)).shift());
+        if (!def.length) continue;
+        S.atkCh = atk; S.defCh = def; S.stage = atk.map(k => this.descend(A, k.c[0], k.c[1], 6));
+        S.atkSmoke = def.map(k => k.c).concat(S.holds.slice(0, 2).map(h => h.p)); S.defSmoke = atk.map(k => k.c);
+        S.retake = def.map(k => this.descend(D, k.c[0], k.c[1], 3));
+        RankIQ.stats.vertSplit = (RankIQ.stats.vertSplit || 0) + 1;
+      }
+    }
+    return r;
+  }; }
 // ============================================================ v27: controller smoke placement (human player)
 // Abilities with p.place:
 //   'map'    — tactical map overlay (Brimstone-style): click up to N points inside the ability's range, right-click / the
@@ -14034,7 +14310,7 @@ const Econ = {
   minNext(ag) { const M = G.mode; if (!M.teamBased || !M.lossBonus) return ag.creds; return Math.min(ECON.cap, ag.creds + M.lossBonus(ag.team)); },
   winNext(ag) { return Math.min(ECON.cap, ag.creds + ECON.win); },
   teamCall(team) { return (typeof Brain !== 'undefined' && Brain.econ[team]) || 'full'; },
-  CALL_LABEL: { pistol: 'Pistol round', save: 'Save / eco', half: 'Half buy', force: 'Force buy', bonus: 'Bonus round', full: 'Full buy', ot: 'Overtime' },
+  CALL_LABEL: { pistol: 'Pistol round', save: 'Save / eco', half: 'Half buy', force: 'Force buy', buyup: 'Buy up', bonus: 'Bonus round', full: 'Full buy', ot: 'Overtime' },
   // buy a weapon and drop it at a teammate's feet (bots gifting, or you buying for a bot that asked)
   // buy a gun for a teammate (guns only — shields and ability charges can't be bought for others). It goes straight into the
   // teammate's empty slot (no primary / only the default sidearm); otherwise it's dropped at their feet.
@@ -15197,7 +15473,7 @@ const Orbs = {
     if (!o && now > (ai.orbEval || 0)) {
       ai.orbEval = now + 1 + Math.random();
       const X = ag.A.abilities.X, early = plan.side === 'atk' ? plan.phase === 'default' : M.liveTime() < 30;
-      if (early && ag.ultPts < X.points && !ag.hasCharge() && ag !== plan.lurker && Math.random() < 0.35 + 0.4 * D.econIQ) {
+      if (early && ag.ultPts < X.points && !ag.hasCharge() && ag !== plan.lurker && Math.random() < (plan.ecoDefault ? 0.85 : 0.35 + 0.4 * D.econIQ)) {   // v52: an attacker save farms orbs
         for (const q of this.list) {
           if (q.taken || q.by || (q.claim[ag.team] && q.claim[ag.team] !== ag && q.claim[ag.team].alive) || q.pos.distanceTo(ag.pos) > 24) continue;
           const danger = G.mode.teamBased ? Brain.knownNear(ag.team, q.pos, 18, 4) : 0;
@@ -16271,12 +16547,15 @@ const UI = {
       tm.firstChild.style.width = Math.max(0, Math.min(100, t.left / t.total * 100)) + '%'; tm.lastChild.textContent = t.left < 10 ? t.left.toFixed(1) : Math.ceil(t.left);
     }
     const sup = ag.st.suppU > G.time || ag.st.detainU > G.time;
-    const st = ['C', 'Q', 'E'].map(k => ag.charges[k] + (ag.abilState[k] ? 'a' : '')).join(',') + '|' + ag.ultPts + '|' + sup;
+    const rcP = k => (typeof AbilRecharge !== 'undefined' ? AbilRecharge.progress(ag, k) : 0);   // v52: timed recharge meter
+    const st = ['C', 'Q', 'E'].map(k => ag.charges[k] + (ag.abilState[k] ? 'a' : '') + ':' + Math.round(rcP(k) * 40)).join(',') + '|' + ag.ultPts + '|' + sup;
     if (st === this.cache.abilState) return; this.cache.abilState = st;
     el.classList.toggle('sup', sup);
     for (const k of ['C', 'Q', 'E']) {
       const d = $('ab-' + k), a = ag.A.abilities[k]; d.classList.toggle('empty', ag.charges[k] <= 0 && !ag.abilState[k]); d.classList.toggle('armed', !!ag.abilState[k]); d.classList.toggle('primed', !!(ag.prime && ag.prime.key === k)); d.dataset.act = Activation.LABEL[CastType.of(a)] || '';   // v38: activation input on hover / primed glow
       d.querySelector('.ch').innerHTML = Array.from({ length: a.max }, (_, i) => `<i class="${i < ag.charges[k] ? '' : 'off'}"></i>`).join('');
+      let rc = d.querySelector('.rc'); if (!rc && a.recharge === 'time') { rc = document.createElement('span'); rc.className = 'rc'; rc.innerHTML = '<i></i>'; d.appendChild(rc); }
+      if (rc) { const pr = rcP(k); rc.classList.toggle('on', pr > 0); rc.firstChild.style.width = (pr * 100).toFixed(1) + '%'; d.title = a.name + (a.recharge === 'time' ? ' · recharges every ' + a.rechargeT + ' s' : ''); }
     }
     const x = $('ab-X'), pts = ag.A.abilities.X.points; x.classList.toggle('ready', ag.ultPts >= pts); x.classList.toggle('empty', ag.ultPts < pts);
     x.querySelector('.pips').innerHTML = Array.from({ length: pts }, (_, i) => `<i class="${i < ag.ultPts ? 'on' : ''}"></i>`).join('');
@@ -18436,6 +18715,54 @@ const MP_DENY = {
   KICKED: 'The host removed you from the lobby.', JOIN_TIMEOUT: 'The host didn’t answer. Check the code and try again.', ROOM_FULL: 'That room is full.',
   DECLINED: 'The host declined your request.', PRIVATE: 'That lobby is no longer listed.',
 };
+// ---- v52 timed ability recharge in multiplayer: the host owns it (charges + timers go out in the slow snapshot); a
+// guest only moves the meter along between snapshots and never adds a charge itself (that would flicker and toast twice).
+function mpRechargeHook() {
+  if (typeof AbilRecharge === 'undefined' || AbilRecharge._mp) return; AbilRecharge._mp = true;
+  const up = AbilRecharge.update;
+  AbilRecharge.update = function (dt) {
+    if (!(Net.active && Net.isClient())) return up.call(this, dt);
+    const M = G.mode; if (!M || !M.abilities) return;
+    const run = M.phase === 'live' || M.phase === 'planted' || !M.teamBased;
+    for (const a of G.agents) {
+      if (!a.A) continue; if (!a.rch || a.rchRound !== M.round) { a.rch = { C: 0, Q: 0, E: 0 }; a.rchRound = M.round; }
+      if (!run || !a.alive) continue;
+      for (const k of ['C', 'Q', 'E']) { const ab = a.A.abilities[k]; if (ab.recharge !== 'time') continue; if (a.charges[k] >= ab.max || a.abilState[k]) { a.rch[k] = 0; continue; } a.rch[k] = Math.min(ab.rechargeT * 0.995, a.rch[k] + dt); }
+    }
+  };
+}
+
+// ---- fullscreen / pointer-lock guard. Switching fullscreen makes the browser drop the mouse lock for a moment, which
+// pauses the game. If the lock then comes back without the pause clearing, the match keeps running but every key the
+// game reads after its pause check (inspect, weapons, reload, abilities, map, buy, use, drop) goes dead while movement
+// and aim still work. This keeps the two in step and clears anything left half-pressed by the switch.
+const InputGuard = {
+  init() {
+    const cv = $('game');
+    document.addEventListener('pointerlockchange', () => {
+      if (document.pointerLockElement !== cv || !G.running) return;
+      // locked = the player is back in the game: never stay "paused" behind it (unless Settings is open on purpose)
+      if (G.paused && $('pause').classList.contains('hidden')) pause(false);
+      this.unfocus();
+    });
+    const reset = () => { Input.keys = {}; try { if (Wheel.open) Wheel.close(); } catch (e) { } if (G.player && G.player.input) { G.player.input.fire = false; G.player.input.alt = false; } };
+    document.addEventListener('fullscreenchange', () => { reset(); this.unfocus(); if (!document.fullscreenElement) Input.kbLocked = false, Input.resolveCrouch(); });
+    window.addEventListener('focus', reset);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
+    // keyboard lock (fullscreen "On match start") hands Esc to the page instead of releasing the mouse, so Esc pauses here
+    window.addEventListener('keydown', e => {
+      if (e.code !== 'Escape' || e.repeat || !G.running || G.paused || !Input.kbLocked || Input.capture) return;
+      if (G.mode && G.mode.over) return;
+      if (UI.buyOpen || Wheel.open || Placement.mode || (typeof Net !== 'undefined' && Net.gc)) return;   // those use Esc themselves
+      e.preventDefault(); e.stopImmediatePropagation(); Input.unlock(); pause(true);   // stop it here, or the game's own Esc handler would resume at once
+    }, true);
+    // a click on "click to resume" is a user gesture: also restore fullscreen + keyboard lock if the setting asks for it
+    $('clickplay').addEventListener('click', () => { if (Settings.fullscreen && !document.fullscreenElement) Input.fullscreenAndKeyboard().then(() => Input.lock()); });
+  },
+  // a button or field left focused (e.g. the fullscreen option) can eat Space / Enter or typed letters
+  unfocus() { const a = document.activeElement; if (a && a !== document.body && /BUTTON|INPUT|SELECT|TEXTAREA/.test(a.tagName) && !(Net.gc && a.id === 'mpgc-in')) a.blur(); },
+};
+
 const Net = {
   tx: null, role: null, myId: null, code: '', active: false, info: null, lobby: null, relay: false,
   INTERP: 0.1, sendAcc: 0, fastAcc: 0, slowAcc: 0, peerIn: {}, dropId: 0, myFix: 0, hostT: 0, hostRecv: 0, ownHold: 0, pending: null, saved: null,
@@ -18464,7 +18791,8 @@ const Net = {
 
   // ------------------------------------------------------------ boot: UI wiring, transport probe, engine hooks
   init() {
-    if (mpUndoFreeSkins()) setTimeout(() => { try { UI.toast('Skins reset to your earned ones · import a save to bring your progress', 'info'); } catch (e) { } }, 1500);
+    InputGuard.init(); mpRechargeHook();
+    if (mpUndoFreeSkins()) setTimeout(() => { try { UI.toast('Skins reset to your earned ones', 'info'); } catch (e) { } }, 1500);
     this.installHooks();
     fetch('rl-relay.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { this.relay = !!(j && j.relay); this.renderHome(); this.renderAccount(); Cloud.start(); }).catch(() => { this.relay = false; this.renderHome(); this.renderAccount(); });
     $('nav-mp').addEventListener('click', () => { Sfx.init(); Sfx.ui(); this.open(); });
@@ -19233,7 +19561,8 @@ const Net = {
       const p = a.weapons.primary, s = a.weapons.secondary;
       return [Math.round(a.armor), a.armorType || 0, NetU.SLOTS.indexOf(a.slot), wid(p), wid(s), a.weapons.charge ? 1 : 0, wid(a.weapons.ult), a.creds, a.kills, a.deaths, a.assists, a.score, a.ultPts, a.charges.C, a.charges.Q, a.charges.E,
         p ? p.mag : 0, p ? p.reserve : 0, s ? s.mag : 0, s ? s.reserve : 0, NetU.r2(a.flashT || 0), NetU.r2(a.flashMax || 0), a.weapons.ult ? a.weapons.ult.mag : 0,
-        p && p.oa && p.oa.nid != null ? p.oa.nid : -1, s && s.oa && s.oa.nid != null ? s.oa.nid : -1];
+        p && p.oa && p.oa.nid != null ? p.oa.nid : -1, s && s.oa && s.oa.nid != null ? s.oa.nid : -1,
+        a.rch ? [NetU.r2(a.rch.C || 0), NetU.r2(a.rch.Q || 0), NetU.r2(a.rch.E || 0)] : 0];
     }), m: M.teamBased ? [M.score, M.round, M.sides, M.ot ? 1 : 0, M.loss, M.history.length] : null, h: M.history ? M.history.slice(-3) : null,
       dr: Drops.list.map(d => [d.nid | 0, d.w.id, NetU.r2(d.pos.x), NetU.r2(d.pos.z), NetU.r2(d.mesh.rotation.y), d.w.mag, d.w.reserve, d.w.oa && d.w.oa.nid != null ? d.w.oa.nid : -1, NetU.r2(d.pos.y)]),
       dw: Mech.doors.map(D => D.target > 0.5 ? 1 : 0), ob: M.teamBased ? Orbs.list.map(o => o.taken ? 1 : 0) : [] };
@@ -19411,7 +19740,9 @@ const Net = {
       a.kills = s[8]; a.deaths = s[9]; a.assists = s[10]; a.score = s[11];
       if (own && s[20] > (a.flashT || 0)) { a.flashT = s[20]; a.flashMax = s[21]; }
       if (hold) return;
+      if (own) for (const [k, v] of [['C', s[13]], ['Q', s[14]], ['E', s[15]]]) { const ab = a.A && a.A.abilities[k]; if (ab && ab.recharge === 'time' && v > (a.charges[k] || 0) && G.mode.phase !== 'buy') UI.toast(ab.name + ' recharged', 'info'); }   // the host refilled it
       a.ultPts = s[12]; a.charges.C = s[13]; a.charges.Q = s[14]; a.charges.E = s[15];
+      if (s[25]) { a.rch = a.rch || { C: 0, Q: 0, E: 0 }; a.rch.C = s[25][0]; a.rch.Q = s[25][1]; a.rch.E = s[25][2]; a.rchRound = G.mode.round; }
       a.armor = s[0]; a.armorType = s[1] || null; a.creds = s[7];
       setW(a, 'primary', s[3], s[16], s[17], s[23]); setW(a, 'secondary', s[4], s[18], s[19], s[24]);
       if (s[5] && !a.weapons.charge) a.weapons.charge = { id: 'charge', def: WEAPONS.charge, mag: 0, reserve: 0, nextFire: 0, shots: 0, recP: 0, recY: 0 };
