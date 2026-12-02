@@ -1,4 +1,4 @@
-<!doctype html><html><head><script>window.RL_BUILD='b5981ece';</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><script>window.RL_BUILD='aee8e0d7';</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Riftline · Multiplayer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -5128,7 +5128,7 @@ VMAPS.vshoreline = {
     M.pts([[16, 19], [16, 20]], 'n'); M.lvl(16, 19, 16, 20, 2.0);                    // Embrasure (window: Mid Wall → A)
     // ---- mid: Courtyard, Mid Low, Mid Street
     M.rect(21, 15, 28, 30, '.'); M.rect(23, 31, 26, 40, '.'); M.rect(23, 41, 26, 51, '.');
-    M.rect(29, 17, 31, 18, '.'); M.vent(29, 17, 31, 18, 1.45);                       // Culvert (crawl) → B
+    M.rect(29, 17, 31, 17, '.'); M.roof(29, 17, 31, 17, 3.0);                        // Culvert → B: v54 a standard 2 m-wide, 3 m-high standing door (was a 4 m-wide crouch-only crawl)
     // ---- the Inlet (−2.0, tidal) between Mid Low and B
     M.rect(27, 37, 31, 38, '.'); M.stairs(27, 37, 31, 38, 'W', -1.6);               // Inlet Steps (−1.6 → 0)
     M.rect(32, 27, 34, 38, '.'); M.lvl(32, 27, 34, 38, -2.0); M.water(32, 27, 34, 38, -1.6);
@@ -5153,7 +5153,7 @@ VMAPS.vshoreline = {
     { name: 'Shore Gate', cells: [[32, 27], [33, 27], [34, 27]], tide: true },
   ],
   zips: [], teleporters: [],
-  mid: [[24, 20, 24, 36], [21, 15, 17, 15], [28, 18, 32, 18]],
+  mid: [[24, 20, 24, 36], [21, 15, 17, 15], [28, 17, 32, 17]],
   spots: [
     { kind: 'heaven', side: 'def', site: 'A', c: [13, 9], look: [4, 22] }, { kind: 'heaven', side: 'def', site: 'A', c: [14, 10], look: [17, 15] },
     { kind: 'window', side: 'def', site: 'A', c: [13, 20], look: [16, 20] },
@@ -5170,7 +5170,7 @@ VMAPS.vshoreline = {
     ['Watchtower', 22, 13, 27, 14, 2.5, 99], ['Gatehouse', 22, 13, 27, 14, -9, 2.5], ['Inlet', 32, 27, 34, 38, -9, -1],
     ['Defender Spawn', 20, 1, 29, 4], ['A Rotation', 3, 2, 19, 3], ['B Rotation', 30, 2, 46, 3], ['Rampart Stairs', 4, 4, 6, 7], ['Keep', 22, 5, 25, 12], ['Tower Stairs', 26, 5, 27, 12], ['B Back', 40, 4, 42, 9], ['Bell Stairs', 33, 4, 35, 9],
     ['Cannon Deck', 12, 8, 15, 13], ['A Site', 3, 8, 15, 21], ['A Ramp', 3, 22, 5, 25], ['A Long', 3, 26, 8, 40], ['A Lobby', 3, 41, 10, 47], ['West Landing', 11, 48, 19, 53],
-    ['Bastion Steps', 16, 14, 20, 15], ['Embrasure', 16, 19, 16, 20], ['Mid Wall', 17, 19, 20, 25], ['Courtyard', 21, 15, 28, 30], ['Culvert', 29, 17, 31, 18], ['Mid Low', 23, 31, 26, 40], ['Mid Street', 23, 41, 26, 51],
+    ['Bastion Steps', 16, 14, 20, 15], ['Embrasure', 16, 19, 16, 20], ['Mid Wall', 17, 19, 20, 25], ['Courtyard', 21, 15, 28, 30], ['Culvert', 29, 17, 31, 17], ['Mid Low', 23, 31, 26, 40], ['Mid Street', 23, 41, 26, 51],
     ['Inlet Steps', 27, 37, 31, 38], ['Inlet Stairs', 32, 22, 34, 26], ['Bell Tower', 33, 10, 35, 12], ['B Site', 32, 10, 46, 21], ['B Main', 41, 22, 46, 40], ['B Lobby', 38, 41, 46, 47], ['East Landing', 30, 48, 37, 53], ['Attacker Spawn', 20, 52, 29, 55],
   ],
 };
@@ -12111,7 +12111,7 @@ const Brain = {
         } else if (plan.phase === 'exec') {
           // a stopped hit: two down before the plant → rotate to the softer site while there is time
           const carrier = G.agents.find(a => a.team === team && a.alive && a.hasCharge());
-          if (D.rotate && plan.deaths >= 2 && bots.length >= 2 && M.timeLeft() > 32 && World.siteLetters.length > 1 && plan.rotated < 1 && carrier && Math.random() < D.rotate) {
+          if (D.rotate && plan.deaths >= 2 && bots.length >= 2 && M.timeLeft() > 32 && World.siteLetters.length > 1 && plan.rotated < 1 && carrier && !PlantSense.holdSite(plan, carrier) && Math.random() < D.rotate) {   // v54: never off an open site the carrier is on
             plan.rotated++; const prev = plan.site; const others = World.siteLetters.filter(s => s !== prev);
             plan.site = others.sort((a, b) => this.knownNear(team, cpos(this.site(a).center), SITE_R, 10) - this.knownNear(team, cpos(this.site(b).center), SITE_R, 10))[0];
             plan.phase = 'set'; plan.setAt = now; for (const b of bots) { b.ai.entry = null; b.ai.cleared = new Set(); }
@@ -13688,6 +13688,154 @@ const SpikeIQ = {
   },
   holdsTime(ag) { return G.mode.phase === 'planted' && G.mode.sideOf(ag) === 'atk' && !G.mode.defuser && this.roll(ag, 'timeIQ'); },
 };
+// ============================================================ PLANT SENSE: situational Spike-carrier decisions
+// The carrier used to follow one script: walk to the chosen plant spot, check up to three angles, wait a fixed few
+// seconds if someone was watching, then plant anyway (even into the watcher's sightline); any glimpse of an enemy reset a
+// half-done plant; a fixed 11 s clock was the only urgency; and the "two down → rotate" call could drag the Spike off a
+// site that was already empty. This module reads the situation and decides, four times a second:
+//   urgency    u = 0 … 1 from the time left against what the plant needs from here (walk to the spot + 4 s plant + 1 s);
+//              u ≥ .5 run (no walking / slicing), u ≥ .8 plant on the first zone cell reached, u ≥ .95 plant even under fire
+//   open       no enemy seen near the spot in the last 3 s, not hurt, nothing visible: plant now after a quick look at
+//              the exposed angles (≤ 1.2 s, the ones a teammate holds are skipped); no look at all when u ≥ .5
+//   contested  an enemy can see the spot: (1) one teammate with a flash / recon throws it at that angle (once a round), (2) the
+//              carrier moves to a plant cell the threat can't see (if one is within 12 m), (3) otherwise it holds the
+//              angle from cover, and takes the duel if the threat is alone and it isn't hurt — it never plants into a
+//              live sightline unless the clock says so
+//   stick      a plant ≥ 75 % done (rank-scaled 65–90 %), or any plant at u ≥ .9, is finished even when an enemy appears
+//   hold site  the macro rotation never pulls a carrier off a site it's standing on while that site is open (nothing seen
+//              within 30 m for 8 s, and at least as many attackers alive as defenders)
+//   nearest    when the planned site can't be reached in time and another can, the hit switches to it
+// It never aims or shoots: fights stay in Bots.fight; it only picks the spot, the moment and the commit.
+const PlantSense = {
+  on: true, use: { holdSite: true, trade: true, contested: true, stick: true }, PLANT_T: 4, SPEED: 5.4, CACHE: 0.25, SAFE_R: 12,
+  stats: { evals: 0, open: 0, contested: 0, urgentPlants: 0, commitUnderFire: 0, reposition: 0, tradeCalls: 0, duels: 0, holds: 0, sticks: 0, holdSite: 0, nearestSwitch: 0, fastOpen: 0 },
+  // ---------------------------------------------------------------- the situation (cached per carrier)
+  eye(p) { return new V3(p.x, p.y + 1.55, p.z); },
+  spotY(p) { return new V3(p.x, p.y + 0.6, p.z); },
+  threatsOn(team, p, r) {   // known enemies (≤ 3 s) or visible ones that can see point p
+    const out = [], P = this.spotY(p);
+    for (const [e, k] of Bots.intelFor(team)) {
+      if (!e.alive || G.time - k.t > 3 || k.pos.distanceTo(p) > r) continue;
+      const E = this.eye(k.pos); if (World.los(E, P) && !Abil.blocksSight(E, P)) out.push(k.pos.clone());
+    }
+    return out;
+  },
+  need(ag, spot) { return ag.pos.distanceTo(spot) * 1.25 / this.SPEED + this.PLANT_T + 1; },
+  urgency(ag, spot) { const left = G.mode.timeLeft(), n = this.need(ag, spot); return clamp((n + 8 - left) / 8, 0, 1); },
+  eval(ag, plan, S) {
+    const ai = ag.ai, now = G.time; if (ai.ps && now - ai.ps.t < this.CACHE && ai.ps.site === plan.site) return ai.ps;
+    this.stats.evals++;
+    const spot = ai.plantSpot || cpos(S.center), threats = this.threatsOn(ag.team, spot, 34);
+    const vis = ai.target && ai.target.alive ? ai.target : Bots.visibleEnemy(ag);
+    const hurt = ag.lastHurtT && now - ag.lastHurtT < 1.2;
+    const mates = G.agents.filter(a => a.team === ag.team && a.alive && a !== ag);
+    const cover = mates.filter(a => a.pos.distanceTo(spot) < 14).length;
+    const u = this.urgency(ag, spot);
+    const state = threats.length || vis || hurt ? 'contested' : 'open';
+    ai.ps = { t: now, site: plan.site, spot, threats, vis, hurt, cover, u, state, mates };
+    this.stats[state]++; return ai.ps;
+  },
+  // a plant cell of S near `from` that none of `threats` can see (smokes count); null if none within SAFE_R
+  safeSpot(S, threats, from) {
+    let best = null, bd = 1e9;
+    for (const q of S.plant) {
+      const p = cpos(q); const d = p.distanceTo(from); if (d > this.SAFE_R) continue;
+      const P = this.spotY(p); if (threats.some(t => { const E = this.eye(t); return World.los(E, P) && !Abil.blocksSight(E, P); })) continue;
+      // prefer a cell with cover around it and close to the carrier
+      const s = d - 0.6 * (World.coverScore ? World.coverScore(q[0], q[1]) : 0); if (s < bd) { bd = s; best = p; }
+    }
+    return best;
+  },
+  // ---------------------------------------------------------------- 1 · keep planting through a late contact
+  stick(ag, dt) {
+    const M = G.mode, ai = ag.ai; if (!this.use.stick || !ai || M.phase !== 'live' || !ag.hasCharge() || ag.planting <= 0 || !ai.target) return false;
+    if (!World.zoneAt(ag.pos.x, ag.pos.z)) return false;
+    const iq = Bots.D.iq != null ? Bots.D.iq : 0.5, frac = ag.planting / this.PLANT_T, u = this.urgency(ag, ag.pos);
+    if (!(frac >= lerp(0.9, 0.65, iq) || u >= 0.9)) return false;
+    if (!ai.psStick) { ai.psStick = M.round; this.stats.sticks++; if (Math.random() < 0.6) Brain.say(ag.team, ag, 'Finishing the plant — cover me!', true); }
+    const inp = ag.input; inp.f = inp.r = 0; inp.fire = false; inp.crouch = true; ag.wantPlant = true; if (ag.slot !== 'charge') ag.equip('charge');
+    Bots.lookPoint(ag, tmpC.copy(ai.target.pos).lift(1.3), dt, 300);
+    return true;
+  },
+  // ---------------------------------------------------------------- 2 · the carrier's hit (replaces Brain.drive's carrier branch)
+  drive(ag, dt, plan) {
+    const M = G.mode, ai = ag.ai, inp = ag.input, now = G.time; let S = Brain.site(plan.site); if (!S) return false;
+    // the planned site out of reach in time, another reachable: switch the hit
+    if (!ai.psNear || now > ai.psNear) {
+      ai.psNear = now + 1;
+      const left = M.timeLeft(), here = this.need(ag, cpos(S.center));
+      if (here > left - 1 && World.siteLetters.length > 1) {
+        const alt = World.siteLetters.filter(s => s !== plan.site).map(s => ({ s, n: this.need(ag, cpos(Brain.site(s).center)) })).sort((a, b) => a.n - b.n)[0];
+        if (alt && alt.n < left - 1 && alt.n < here - 3) { plan.site = alt.s; ai.plantSpot = null; ai.pg = null; S = Brain.site(alt.s); this.stats.nearestSwitch++; Brain.say(ag.team, ag, `No time for ${World.siteLetters.find(x => x !== alt.s)} — planting ${alt.s}!`, true); for (const b of G.agents) if (b.team === ag.team && b.ai) b.ai.entry = null; }
+      }
+    }
+    if (!ai.plantSpot && plan.rush) { ai.plantSpot = Tactics.fastPlant(plan, ag); ai.plantOpen = false; }
+    if (!ai.plantSpot) { const c = Brain.choosePlant(plan, ag); ai.plantSpot = c.pos; ai.plantOpen = c.open; ai.plantSpot.x += rand(-0.3, 0.3); ai.plantSpot.z += rand(-0.3, 0.3); }
+    const ev = this.eval(ag, plan, S), onZone = !!World.zoneAt(ag.pos.x, ag.pos.z), iq = Bots.D.iq != null ? Bots.D.iq : 0.5;
+    const plantNow = (msg) => {
+      if (ev.hurt && ev.u < 0.9 && ag.planting <= 0) { inp.f = 0; inp.r = (ag.uid & 1 ? 1 : -1) * (Math.sin(now * 3) > 0 ? 1 : -1); return; }   // being hit from somewhere: don't start a plant into it
+      if (!ai.saidPlant) { ai.saidPlant = true; Brain.say(ag.team, ag, msg, true); }
+      inp.f = inp.r = 0; ag.wantPlant = true; if (ag.slot !== 'charge') ag.equip('charge');
+      if (ai.pgLook) Bots.lookPoint(ag, ai.pgLook, dt, 200);
+    };
+    // a plant already going: keep it (only a real fight interrupts it, and stick() decides that one)
+    if (ag.planting > 0 && onZone) return plantNow('Planting'), true;
+    // contested: the spot is in a live sightline
+    if (this.use.contested && ev.state === 'contested' && ev.threats.length) {
+      if (ev.u >= 0.95 && onZone) { if (ai.psCommit !== M.round) { ai.psCommit = M.round; this.stats.commitUnderFire++; } return plantNow('No time — planting under fire!'), true; }
+      const t = ev.threats[0];
+      // one teammate near the carrier with a flash / recon throws it at that angle (once a round; nobody dry-peeks for it)
+      if (this.use.trade && ai.psTrade !== M.round) {
+        ai.psTrade = M.round;
+        const h = ev.mates.filter(a => a.ai && !a.ai.target && a.pos.distanceTo(ag.pos) < 20 && ['C', 'Q', 'E', 'X'].some(k => { const ab = a.A.abilities[k]; return ab && /flash|recon|radar|info/.test(ab.ai || '') && Abil.ready(a, k); })).sort((a, b) => a.pos.distanceTo(t) - b.pos.distanceTo(t))[0];
+        if (h && Bots.useTag(h, ['flash', 'recon', 'radar', 'info'], t.clone(), { force: true })) { this.stats.tradeCalls++; Brain.say(ag.team, h, `Utility on ${World.callout(t.x, t.z) || 'that angle'} — plant!`, true); }
+      }
+      // a plant cell it can't see, close by
+      const safe = this.safeSpot(S, ev.threats, ag.pos);
+      if (safe && safe.distanceTo(ai.plantSpot) > 1.2) { ai.plantSpot = safe; ai.pg = null; ai.ps = null; this.stats.reposition++; if (Math.random() < 0.5) Brain.say(ag.team, ag, 'Repositioning — planting out of sight', true); }
+      else if (!safe) {
+        // nowhere hidden: alone against one and healthy → take the duel; otherwise hold the angle from where it stands
+        const alone = ev.threats.length === 1 && ag.hp >= 60 && !ev.mates.some(a => a.pos.distanceTo(ag.pos) < 25);
+        if (alone && ai.psDuel !== M.round) { ai.psDuel = M.round; ai.trade = { pos: t.clone(), until: now + 2.5, at: now }; this.stats.duels++; return false; }   // nobody to trade for it: take the duel (once)
+        inp.f = inp.r = 0; inp.crouch = true; Bots.lookPoint(ag, this.eye(t), dt, 260); this.stats.holds++; return true;
+      }
+    }
+    // move to the spot (run when the clock presses); plant on the first zone cell when it's urgent
+    const there = Bots.moveTo(ag, ai.plantSpot, { tol: 0.6 });
+    if (!there) {
+      if (onZone && (ev.u >= 0.8 || (now - plan.execAt > 25)) && ev.state === 'open') { this.stats.urgentPlants++; return plantNow('Planting here — no time'), true; }
+      if (ev.u >= 0.5) { inp.walk = false; Bots.faceMove(ag, dt); } else Bots.sliceMove(ag, dt, S);
+      return true;
+    }
+    if (!onZone) { ai.plantSpot = null; return true; }
+    // open: plant now; pressed for time, skip the quick angle check (it costs ≤ 1.2 s and finds hidden defenders, so it stays otherwise)
+    if (ev.state === 'open' && ev.u >= 0.5) { if (!ai.psFast) { ai.psFast = M.round; this.stats.fastOpen++; } return plantNow(ai.plantOpen ? 'Planting open — cover the defuse' : 'Planting safe — watch the doors'), true; }
+    if (!SpikeIQ.plantGate(ag, plan)) { inp.f = inp.r = 0; inp.crouch = true; if (ai.pgLook) Bots.lookPoint(ag, ai.pgLook, dt, 260); return true; }
+    return plantNow(ai.plantOpen ? 'Planting open — cover the defuse' : 'Planting safe — watch the doors'), true;
+  },
+  // ---------------------------------------------------------------- 3 · don't rotate the Spike off an open site
+  holdSite(plan, carrier) {
+    if (!this.on || !this.use.holdSite || !carrier || !plan.site) return false; const S = Brain.site(plan.site);
+    let d = 1e9; for (const q of S.plant) { const x = Math.hypot((q[0] + 0.5) * CELL - carrier.pos.x, (q[1] + 0.5) * CELL - carrier.pos.z); if (x < d) d = x; }
+    if (d > 2) return false;   // on the site itself, not just near it
+    const us = G.agents.filter(a => a.team === plan.team && a.alive).length, them = G.agents.filter(a => a.team !== plan.team && a.alive).length;
+    const open = us >= them && Brain.knownNear(plan.team, cpos(S.center), 30, 8) === 0;
+    if (open) this.stats.holdSite++; return open;
+  },
+};
+// hooks: stick before the fight branch; the carrier branch of the attack plan
+(() => {
+  const _bu = Bots.update, _drive = Brain.drive;
+  Bots.update = function (ag, dt) {
+    if (PlantSense.on && ag.ai && ag.planting > 0 && PlantSense.stick(ag, dt)) { ag.wantDefuse = false; return; }
+    return _bu.apply(this, arguments);
+  };
+  Brain.drive = function (ag, dt) {
+    const M = G.mode, plan = this.plans[ag.team];
+    if (PlantSense.on && plan && plan.side === 'atk' && ag.hasCharge() && M.phase === 'live' && M.charge.state === 'carried' && plan.phase === 'exec' && ag !== plan.lurker && PlantSense.drive(ag, dt, plan)) return;
+    return _drive.apply(this, arguments);
+  };
+})();
 // ============================================================ v37 ULT BRAIN: should this bot spend its ultimate right now?
 // Before v37 a bot fired its ultimate the moment it was ready and any target was in range: a Sunfall on one enemy in a 4v1,
 // a weapon ult in the last two seconds of a lost round, an area ult on a lone lurker while the spike ticked down on site.
