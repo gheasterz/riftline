@@ -2,7 +2,7 @@
 
 A 5v5 tactical shooter in a single HTML file. One player hosts a room and gets a 5-letter code; friends join with the code or an invite link. The host places people on Team A or Team B, everyone picks an agent, and bots fill the empty slots.
 
-Built from Riftline version 1795998721 (v38 + balance v46/v47: Vertical and Classic map pools, the team gun-request board, gun skins that follow the gun, one-site attack hits, map cover tweaks, and bots that keep their spacing). Adds text chat, lobby names and an Open lobbies browser with join requests.
+Built from Riftline version 1796199580 (v38 + balance v46/v47 + map fixes + v52 RankIQ bots and timed recharges + v53 tree hitboxes, backstabs, Vertical utility, team cohesion, plant rules, spike chat commands: Vertical and Classic map pools, the team gun-request board, gun skins that follow the gun, one-site attack hits, map cover tweaks, bots that keep their spacing, Kiln gate-yard cover). Adds text chat, lobby names and an Open lobbies browser with join requests.
 
 ---
 
@@ -15,6 +15,20 @@ Built from Riftline version 1795998721 (v38 + balance v46/v47: Vertical and Clas
 | `package.json` | Tells Node to install `ws` (the WebSocket library) and how to start the server. |
 | `.replit` | Replit's run and deploy settings. |
 | `.gitignore` | Keeps `node_modules/` out of git. |
+
+
+## Spike commands in chat
+In a match, team chat also takes the game's Spike commands: `/drop` (the bot carrying the Spike gets it to you), `/drop now`, `/pass [name]`, `/spike` and `/help`, or plain sentences like "spike pls". Guests' commands run on the host, and the bots' replies reach the whole team. `/help` and unknown commands are only answered to you. There's a single **Team chat** key (Settings → Keybinds), and `/` opens the chat with the slash typed. Bots now treat guests like the host: they escort a guest carrying the Spike, hand it to them, and answer their pings.
+
+## Auto update
+Every build has its own id (`window.RL_BUILD`, a hash of the page), and the server serves the newest one at `/version`.
+- **When it checks:** the moment the game opens, whenever the server connection comes back (every Render deploy restarts the server), every 3 minutes, and when you come back to the tab.
+- **Who reloads:** only a game that's on an **older** build. Players already on the newest build are never touched.
+- **In the menus or a lobby:** a banner says "Riftline has been updated · reloading in 10 s", and **Update now** skips the wait. Opening the game on an old copy reloads within about 2 seconds.
+- **In a match:** nothing happens until the match ends.
+- **Before reloading:** the cloud save is uploaded first.
+- **No loops:** if a reload still lands on the old build because a deploy is still finishing, it waits 2 minutes before trying again.
+- **Lobbies:** a game on an older build can't host or join, so a lobby never mixes versions.
 
 ## Lobby
 

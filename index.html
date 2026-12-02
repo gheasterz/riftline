@@ -1,4 +1,4 @@
-<!doctype html><html><head><script>window.RL_BUILD='55768f07';</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><script>window.RL_BUILD='b5981ece';</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Riftline · Multiplayer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -153,6 +153,9 @@ img{max-width:100%}
 #comms{position:absolute;left:14px;top:272px;display:flex;flex-direction:column;gap:4px;max-width:340px;pointer-events:none}
 .cm{font:600 14px var(--f-body);background:rgba(10,16,22,.72);border-left:3px solid var(--ally);padding:4px 10px;color:var(--bone);transition:opacity .6s}
 .cm.out{opacity:0}.cm .a{color:var(--ally);font-weight:800}.cm .me{color:var(--gold);font-weight:800}
+.cm .sys{color:#9fb3c4}.cm .sys b{color:var(--bone)}
+#chatbar{position:absolute;left:14px;top:452px;width:360px;display:flex;align-items:center;gap:8px;background:rgba(10,16,22,.86);border:1px solid rgba(127,227,255,.35);border-left:3px solid var(--ally);padding:5px 8px;pointer-events:auto;z-index:30}
+#chatbar.hidden{display:none}#chatbar .tag{font:800 11px var(--f-body);letter-spacing:.12em;color:var(--ally)}#chatbar input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--bone);font:600 14px var(--f-body)}#chatbar .hint{font:600 10px var(--f-body);color:#7d8b97;white-space:nowrap}
 #bigmap{background:rgba(6,10,14,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;z-index:6}
 #bigmap canvas{box-shadow:0 0 0 1px var(--line),0 20px 60px rgba(0,0,0,.6);max-width:100%;max-height:84vh}
 .bm-head{display:flex;gap:18px;align-items:baseline;font:600 13px var(--f-body);color:var(--dim);letter-spacing:2px;text-transform:uppercase}
@@ -1676,15 +1679,13 @@ const DEFAULT_BINDS = {
   fwd: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', walk: 'ShiftLeft', jump: 'Space',
   primary: 'Digit1', secondary: 'Digit2', melee: 'Digit3', charge: 'Digit4', reload: 'KeyR', use: 'KeyF', drop: 'KeyG', inspect: 'KeyY',
   abilC: 'KeyC', abilQ: 'KeyQ', abilE: 'KeyE', ult: 'KeyX', ping: 'KeyV', wheel: 'KeyT', map: 'KeyM', buy: 'KeyB', score: 'Tab',
-  lookL: 'ArrowLeft', lookR: 'ArrowRight', lookU: 'ArrowUp', lookD: 'ArrowDown', ads: '', agentSwap: 'F2',
-  chatTeam: 'Enter', chatAll: 'KeyU',
+  lookL: 'ArrowLeft', lookR: 'ArrowRight', lookU: 'ArrowUp', lookD: 'ArrowDown', ads: '', agentSwap: 'F2', chat: 'Enter', chatAll: 'KeyU',
 };
 const BIND_GROUPS = [
   ['Movement', [['fwd', 'Forward'], ['back', 'Back'], ['left', 'Strafe left'], ['right', 'Strafe right'], ['walk', 'Walk'], ['crouch', 'Crouch'], ['jump', 'Jump']]],
   ['Weapons', [['primary', 'Primary'], ['secondary', 'Sidearm'], ['melee', 'Blade'], ['charge', 'Charge / plant'], ['reload', 'Reload'], ['inspect', 'Inspect weapon'], ['use', 'Use / disarm'], ['drop', 'Drop'], ['ads', 'Aim / scope / alt fire']]],
   ['Abilities', [['abilC', 'Ability C slot'], ['abilQ', 'Ability Q slot'], ['abilE', 'Ability E slot'], ['ult', 'Ultimate']]],
-  ['Interface', [['wheel', 'Callout wheel'], ['ping', 'Ping'], ['map', 'Full map'], ['buy', 'Armory'], ['score', 'Scoreboard'], ['agentSwap', 'Range: swap agent']]],
-  ['Multiplayer chat', [['chatTeam', 'Team chat'], ['chatAll', 'All chat']]],
+  ['Interface', [['wheel', 'Callout wheel'], ['ping', 'Ping'], ['map', 'Full map'], ['buy', 'Armory'], ['score', 'Scoreboard'], ['chat', 'Team chat / commands'], ['chatAll', 'All chat (multiplayer)'], ['agentSwap', 'Range: swap agent']]],
   ['Arrow-key look', [['lookL', 'Look left'], ['lookR', 'Look right'], ['lookU', 'Look up'], ['lookD', 'Look down']]],
 ];
 function keyName(c) {
@@ -4972,7 +4973,7 @@ VMAPS.vhighrise = {
     M.rect(32, 12, 33, 13, '.');
     M.deck(32, 12, 36, 13, 3.2); M.deck(34, 14, 36, 20, 3.2); M.open(34, 20, 36, 20);
     M.rect(29, 30, 33, 31, '.'); M.stairs(29, 30, 33, 31, 'W', -2.0);               // Sewer Steps (down east)
-    M.rect(34, 30, 36, 31, '.'); M.lvl(34, 30, 36, 31, -2.0); M.roof(34, 30, 36, 31, 0.4); M.vent(34, 30, 36, 31, -0.55);   // Sewer (balance v46: a loud crawl)
+    M.rect(34, 30, 36, 31, '.'); M.lvl(34, 30, 36, 31, -2.0); M.roof(34, 30, 36, 31, 0.4); M.vent(34, 30, 36, 31, -0.3);   // Sewer (balance v46: a loud crawl; −0.3 so the step up onto Sewer Stairs clears a crouch)
     M.rect(34, 25, 36, 29, '.'); M.stairs(34, 25, 36, 29, 'N', -1.6);               // Sewer Stairs up into B
     M.rect(42, 25, 44, 40, '.'); M.rect(37, 41, 44, 48, '.'); M.rect(29, 48, 36, 53, '.');   // B Main, B Lobby, East Street
     M.rect(19, 52, 28, 55, 'a');
@@ -4983,7 +4984,7 @@ VMAPS.vhighrise = {
     M.pts([[4, 31], [5, 36]], 'c'); M.pts([[43, 31], [42, 36]], 'c'); M.pts([[23, 42], [24, 47]], 'c');
     // sight breaks (50 m audit): chicanes in both mains, a kiosk in Mid Street, pillars in the backs
     M.rect(3, 33, 4, 34, 'W'); M.rect(4, 37, 5, 38, 'W'); M.rect(43, 33, 44, 34, 'W'); M.rect(42, 37, 43, 38, 'W');
-    M.rect(23, 44, 24, 45, 'W'); M.rect(22, 39, 23, 40, 'W'); M.rect(24, 48, 25, 49, 'W'); M.pts([[4, 7], [43, 7]], 'P'); M.rect(3, 6, 3, 7, 'W'); M.rect(5, 8, 5, 9, 'W'); M.rect(44, 6, 44, 7, 'W'); M.rect(42, 8, 42, 9, 'W');
+    M.rect(23, 44, 24, 45, 'W'); M.rect(22, 39, 23, 40, 'W'); M.rect(24, 48, 25, 49, 'W'); M.rect(3, 6, 3, 7, 'W');   /* v53: the A / B Back pillars sealed both backs at a corner (defenders had no ground route onto either site) */ M.rect(5, 8, 5, 9, 'W'); M.rect(44, 6, 44, 7, 'W'); M.rect(42, 8, 42, 9, 'W');
     M.rect(23, 35, 24, 36, 'W'); M.pts([[21, 23], [26, 22], [21, 22], [26, 23], [25, 34], [22, 34], [5, 30], [42, 30], [20, 3], [27, 3]], 'P');
     M.pts([[19, 52], [28, 52], [17, 50], [30, 50]], 'P');
     M.rect(23, 1, 24, 3, 'W');                                                         // spawn lift core: breaks the skyline line
@@ -5047,7 +5048,7 @@ VMAPS.vpermafrost = {
     M.rect(11, 29, 13, 38, '.'); M.lvl(11, 29, 13, 38, -2.0);                        // Pipe Tunnel
     M.rect(14, 37, 18, 38, '.'); M.stairs(14, 37, 18, 38, 'E', -1.6);               // Pipe Steps (−1.6 → 0)
     M.roof(11, 29, 17, 38, 1.6);                                                       // the culvert lid over the tunnel and its steps
-    M.vent(11, 29, 13, 31, -0.55);                                                     // balance: the north end of the tunnel is a loud crawl
+    M.vent(11, 29, 13, 31, -0.3);   /* v53: −0.3 so the step up onto Pipe Stairs clears a crouch (−0.55 sealed this end) */                                                     // balance: the north end of the tunnel is a loud crawl
     // ---- mid: Mid Top (defender courtyard) · Mid Yard with the Reefer (+2) · Mid Tube · Mid Bottom · Mid Street
     M.rect(20, 11, 27, 18, '.'); M.rect(20, 18, 27, 18, 'W');   // balance: Mid Top is the defenders' own courtyard, walled off from the yard
     M.rect(18, 19, 27, 29, '.');
@@ -5465,6 +5466,7 @@ const World = {
       if (c === '=') this.barrier[i] = 1; else if (c === '-') this.barrier[i] = 2;
     }
     if (typeof VW !== 'undefined') VW.load(def, M);   // floor heights, decks, roofs, water (Vertical pool); Classic: flat, unchanged
+    if (typeof PropShape !== 'undefined') PropShape.build();   // trees collide as trunk + canopy, not a full 2 m box
     this.tp = new Map();
     for (const t of def.teleporters || []) this.tp.set(t.pad[1] * GW + t.pad[0], { exit: t.exit, yaw: t.yaw || 0, pad: t.pad });
     this.mid = (def.mid || []).map(m => ({ p: m.slice(0, 2), look: m.slice(2, 4) }));
@@ -5525,6 +5527,7 @@ const World = {
     for (let iter = 0; iter < 2; iter++) {
       for (let cz = z0 - 1; cz <= z1 + 1; cz++) for (let cx = x0 - 1; cx <= x1 + 1; cx++) {
         const h = this.blockH(cx, cz, side); if (h <= 0) continue;
+        { const sh = PropShape.list && this.inb(cx, cz) && !(this.barrier[cz * GW + cx] && this.barrierSolid(cz * GW + cx)) ? PropShape.list[cz * GW + cx] : null; if (sh && PropShape.push(sh, pos, r, feetY, 1.8) !== 'box') continue; }   // trees: trunk + canopy
         const minX = cx * CELL, maxX = minX + CELL, minZ = cz * CELL, maxZ = minZ + CELL;
         const nx = clamp(pos.x, minX, maxX), nz = clamp(pos.z, minZ, maxZ);
         const dx = pos.x - nx, dz = pos.z - nz, d2 = dx * dx + dz * dz;
@@ -5562,8 +5565,9 @@ const World = {
     for (let guard = 0; guard < 500; guard++) {
       const tNext = Math.min(tMX, tMZ, maxT);
       if (!this.inb(cx, cz)) return { t, floor: false, out: true };
-      const i = cz * GW + cx, h = this.barrier[i] && this.barrierSolid(i) ? 99 : this.h[i];
-      if (h > 0) {
+      const i = cz * GW + cx, h = this.barrier[i] && this.barrierSolid(i) ? 99 : this.h[i], sh = h !== 99 && PropShape.list ? PropShape.list[i] : null;
+      if (sh) { const th = PropShape.ray(sh, ox, oy, oz, dx, dy, dz, t, tNext); if (th >= 0 && cb(i, th, tNext)) return { t: th, floor: false, cell: i }; }   // trees: trunk + canopy only
+      else if (h > 0) {
         const yA = oy + dy * t, yB = oy + dy * tNext, cl = this.ceil[i];
         if (cl > 0 && Math.max(yA, yB) > cl) { if (cb(i, t, tNext)) return { t, floor: false, cell: i }; }
         else if (Math.min(yA, yB) < h) {
@@ -5861,7 +5865,8 @@ const VW = {
         let block = false;
         if (!W.inb(cx, cz)) block = true;
         else {
-          const i = cz * GW + cx;
+          const i = cz * GW + cx, sh = PropShape.list ? PropShape.list[i] : null;
+          if (sh && !(W.barrier[i] && W.barrierSolid(i)) && PropShape.push(sh, pos, r, feetY, bodyH) !== 'box') continue;   // trees: trunk + canopy
           if ((W.barrier[i] && W.barrierSolid(i)) || this.wall(i) || W.voidC[i]) block = true;
           else {
             const lt = this.lowTop(i);
@@ -5908,8 +5913,9 @@ const VW = {
       if (W.barrier[i] && W.barrierSolid(i)) { W._terr = false; if (cb(i, t, tNext)) return { t, floor: false, cell: i }; }
       else {
         // lower solid: a prop / wall stands on fy; the floor itself is terrain
-        const f = W.fy[i], ph = W.h[i], lt = f + ph;
-        if (ph > 0 && hi > f && lo < lt) {   // prop / wall / sill standing on the floor: its own material
+        const f = W.fy[i], ph = W.h[i], lt = f + ph, sh = PropShape.list ? PropShape.list[i] : null;
+        if (sh) { const th = PropShape.ray(sh, ox, oy, oz, dx, dy, dz, t, tNext); if (th >= 0) { W._terr = false; if (cb(i, th, tNext)) return { t: th, floor: false, cell: i }; } }   // trees: trunk + canopy
+        else if (ph > 0 && hi > f && lo < lt) {   // prop / wall / sill standing on the floor: its own material
           let tin = t; if (yA >= lt && dy < 0) tin = t + (lt - yA) / dy; else if (yA < f && dy > 0) tin = t + (f - yA) / dy;
           let tout = tNext; if (yB >= lt && dy > 0) tout = t + (lt - yA) / dy; else if (yB < f && dy < 0) tout = t + (f - yA) / dy;
           W._terr = false; if (cb(i, tin, tout)) return { t: tin, floor: false, cell: i };
@@ -5942,6 +5948,7 @@ const VW = {
     const floorHit = (y) => { np.y = y + 0.05; if (q.stick || q.impact || q.bounces <= 0 || Math.abs(vel.y) < 2) return true; vel.y = -vel.y * B.FLOOR_REST; vel.x *= B.FLOOR_FRIC; vel.z *= B.FLOOR_FRIC; q.bounces--; return false; };
     if (!W.inb(cx, cz)) return wallHit();
     const i = cz * GW + cx;
+    { const sh = PropShape.list ? PropShape.list[i] : null; if (sh && !(W.barrier[i] && W.barrierSolid(i))) { if (PropShape.solidPt(sh, np)) return wallHit(); if (np.y < W.fy[i] + 0.05) { if (pos.y >= W.fy[i] - 0.02) return floorHit(W.fy[i]); return wallHit(); } return false; } }   // trees: past the trunk
     if ((W.barrier[i] && W.barrierSolid(i)) || (this.wall(i) && np.y < this.lowTop(i))) return wallHit();
     const lt = this.lowTop(i);
     if (np.y < lt + 0.05) { if (pos.y >= lt - 0.02) return floorHit(lt); return wallHit(); }
@@ -6090,6 +6097,78 @@ const VW = {
 })();
 // V3 helper for tactical points: y = the floor under the point + k (Classic floors are 0, so this is exactly setY(k))
 V3.prototype.lift = function (k, hint) { this.y = (World.vert ? VW.floorY(this.x, this.z, hint === undefined ? this.y + 0.6 : hint) : 0) + (k || 0); return this; };
+// ============================================================ PROP SHAPES: collide with what you can see
+// The world is a 2 m column grid, so every prop used to collide as a full 2 × 2 m box. That's right for walls, crates,
+// boxes and pillars, which are drawn filling (or very nearly filling) their cell. Trees aren't: a palm is a 0.34 m trunk
+// with fronds 5 m up, a broadleaf a 0.48 m trunk under a canopy that starts at 2.6 m. The full-cell box made an
+// invisible wall around every tree: you stopped a metre from the trunk, and shots and grenades under the canopy hit
+// nothing. Here a tree is its trunk (a vertical cylinder) plus its canopy (the cell above the canopy height):
+//   movement   circle-vs-trunk push below the canopy; the canopy is a normal block above it
+//   rays       bullets / sight / utility traces hit the trunk or the canopy, and pass beside the trunk under it
+//   flight     thrown utility bounces off the trunk, flies past it
+// Navigation and the tactical analysis still treat the cell as blocked (bots keep their routes; nothing else changes).
+// Vertical broadleaf trees are drawn as dense shrubs from the ground up, so they stay full blocks.
+const PropShape = {
+  stats: { trees: 0, pushes: 0, rayHits: 0, passes: 0 },
+  list: null,   // per cell: null or { x, z, r, base, canopy, top }
+  build() {
+    const W = World, N = GW * GH; this.list = new Array(N).fill(null); this.stats.trees = 0;
+    const T = (typeof THEMES !== 'undefined' && MAP && THEMES[MAP.theme]) || {}, palm = T.tree === 'palm';
+    for (let i = 0; i < N; i++) {
+      if (W.ch[i] !== 'R') continue;
+      const base = W.vert ? W.fy[i] : 0;
+      if (W.vert && !palm) continue;                                   // shrub-like canopy from the ground: a real block
+      const r = palm ? 0.22 : 0.27, canopy = base + (palm ? (W.vert ? 2.5 : 5.2) : 2.6), top = base + W.h[i];
+      this.list[i] = { x: (i % GW) * CELL + CELL / 2, z: ((i / GW) | 0) * CELL + CELL / 2, r, base, canopy, top }; this.stats.trees++;
+    }
+  },
+  at(i) { return this.list ? this.list[i] : null; },
+  // movement: push a circle (pos, rad) off the trunk when the body overlaps the trunk's height; 'box' when the body is up in
+  // the canopy (the caller then runs the ordinary full-cell block); null when nothing to do
+  push(sh, pos, rad, feetY, bodyH) {
+    if (feetY + (bodyH || 1.8) > sh.canopy && feetY < sh.top) return 'box';
+    if (feetY >= sh.top) return null;
+    const dx = pos.x - sh.x, dz = pos.z - sh.z, d = Math.hypot(dx, dz), min = rad + sh.r;
+    if (d >= min) return null;
+    if (d < 1e-6) { pos.x = sh.x + min; return 'push'; }
+    pos.x = sh.x + dx / d * min; pos.z = sh.z + dz / d * min; this.stats.pushes++; return 'push';
+  },
+  // rays: first t in [t0, t1] where the ray hits the trunk (y in base…canopy) or the canopy band (canopy…top); -1 = none
+  ray(sh, ox, oy, oz, dx, dy, dz, t0, t1) {
+    let best = -1;
+    // canopy: the ray inside the cell between canopy and top
+    const yA = oy + dy * t0, yB = oy + dy * t1;
+    if (Math.max(yA, yB) > sh.canopy && Math.min(yA, yB) < sh.top) {
+      let tin = t0; if (yA < sh.canopy && dy > 0) tin = t0 + (sh.canopy - yA) / dy; else if (yA > sh.top && dy < 0) tin = t0 + (sh.top - yA) / dy;
+      best = clamp(tin, t0, t1);
+    }
+    // trunk: 2D circle intersection, then the height at the hit
+    const fx = ox - sh.x, fz = oz - sh.z, a = dx * dx + dz * dz;
+    if (a > 1e-12) {
+      const b = 2 * (fx * dx + fz * dz), c = fx * fx + fz * fz - sh.r * sh.r, disc = b * b - 4 * a * c;
+      if (disc >= 0) {
+        const s = Math.sqrt(disc), tA = (-b - s) / (2 * a), tB = (-b + s) / (2 * a);
+        if (tB >= t0 && tA <= t1) {   // inside the circle somewhere in [t0, t1]: check the height at entry and at exit
+          const e0 = Math.max(tA, t0), e1 = Math.min(tB, t1), y0 = oy + dy * e0, y1 = oy + dy * e1;
+          let tt = -1;
+          if (y0 >= sh.base - 0.01 && y0 <= sh.canopy) tt = e0;
+          else if (Math.min(y0, y1) <= sh.canopy && Math.max(y0, y1) >= sh.base && Math.abs(dy) > 1e-9) { const yy = y0 > sh.canopy ? sh.canopy : sh.base; tt = clamp(e0 + (yy - y0) / dy, e0, e1); }
+          if (tt >= 0 && (best < 0 || tt < best)) best = tt;
+        }
+      }
+    } else if (Math.hypot(fx, fz) < sh.r) { const y = oy + dy * t0; if (y >= sh.base && y <= sh.canopy && (best < 0 || t0 < best)) best = t0; }
+    if (best >= 0) this.stats.rayHits++; else this.stats.passes++;
+    return best;
+  },
+  // flight: is the point inside the tree's solid (trunk or canopy)?
+  solidPt(sh, p) { if (p.y >= sh.top) return false; if (p.y > sh.canopy) return true; return Math.hypot(p.x - sh.x, p.z - sh.z) < sh.r + 0.05; },
+};
+// cell solid height for thrown utility at point p (Classic): a tree only counts where the point is inside it
+World.solidAtP = function (cx, cz, p) {
+  const h = this.solidAt(cx, cz); if (!PropShape.list || !this.inb(cx, cz)) return h;
+  const sh = PropShape.list[cz * GW + cx]; if (!sh || (this.barrier[cz * GW + cx] && this.barrierSolid(cz * GW + cx))) return h;
+  return PropShape.solidPt(sh, p) ? h : 0;
+};
 // ============================================================ v36 BARRIER SEAL: airtight buy zones (movement, vision, utility)
 // BuyZones (v34) decides WHERE each team's buy zone ends and rings it with barrier cells. That ring is airtight for plain
 // floor, but a zone edge is also made of props, windows, trees, teleporter pads and zipline ends, and a player can climb,
@@ -8176,7 +8255,7 @@ const Portraits = {
 const MELEE_ARCH = {
   knife:    { hand: 'fist', origin: [0, -0.035, -0.005], pose: [0.19, -0.17, -0.32, 0.1, 0, 0], insp: 'knife', trail: [[0, 0.01, -0.06], [0, 0.01, -0.28]] },
   dagger:   { hand: 'fist', origin: [0, -0.035, -0.005], pose: [0.19, -0.17, -0.32, 0.1, 0, 0], insp: 'dagger', trail: [[0, 0, -0.06], [0, 0, -0.25]] },
-  sword:    { hand: 'fist', origin: [0, -0.035, -0.005], pose: [0.2, -0.17, -0.32, -0.25, -0.12, 0.15], insp: 'sword', trail: [[0, 0, -0.1], [0, 0, -0.5]] },
+  sword:    { hand: 'fist', origin: [0, -0.035, -0.005], pose: [0.2, -0.185, -0.34, 1.1, -0.16, 0.07], upright: true, tp: [1.05, -0.1, 0], swing: 'slash', insp: 'sword', trail: [[0, 0, -0.1], [0, 0, -0.5]] },   // held upright in a ready guard, blade rising on the right
   balisong: { hand: 'fist', origin: [0, -0.035, -0.005], pose: [0.19, -0.165, -0.31, 0.1, -0.1, 0.1], insp: 'balisong', trail: [[0, 0, -0.04], [0, 0, -0.14]] },
   karambit: { hand: 'fistV', origin: [0, 0.02, 0.035], pose: [0.2, -0.1, -0.32, 0.25, 0.25, -0.85], insp: 'karambit', trail: [[0, -0.1, 0.0], [0, -0.09, -0.11]] },
 };
@@ -8832,7 +8911,9 @@ const VM = {
     }
     if (this.castT > 0) { const k = Math.sin(this.castT * Math.PI); lx = lerp(lx, -0.17, k); ly = lerp(ly, 0.05, k); lz = lerp(lz, -0.18, k); rz += 0.25 * k; }
     if (hk > 0.01) { lx = lerp(lx, -0.08, hk); ly = lerp(ly, 0.27 + Math.sin(G.time * 3) * 0.006, hk); lz = lerp(lz, -0.06, hk); }   // held utility, raised into view
-    if (this.swingT > 0) { const k = Math.sin((1 - this.swingT) * Math.PI); ry += k * 0.9; rz -= k * 0.5; rx -= k * 0.3; x -= k * 0.08; }
+    if (this.swingT > 0) { const k = Math.sin((1 - this.swingT) * Math.PI);
+      if (this.arch && this.arch.swing === 'slash') { rx -= k * 1.35; rz -= k * 0.55; ry += k * 0.35; x -= k * 0.07; y += k * 0.03; }   // upright sword: a diagonal downward slash from the guard
+      else { ry += k * 0.9; rz -= k * 0.5; rx -= k * 0.3; x -= k * 0.08; } }
     // inspect: any gameplay action snaps back to the ready stance; movement only damps the flourish
     if (this.insp && (ag.input.fire || ag.input.alt || ag.ads || rp >= 0 || this.castT > 0 || ag.planting > 0 || ag.defusing > 0 || !ag.alive)) this.cancelInspect();
     let ix = 0, iy = 0, iz = 0, irx = 0, iry = 0, irz = 0; this.glintK = 0;
@@ -9077,9 +9158,10 @@ class Agent {
     // held weapon geometry & pose
     const w = this.weapon(), id = w.id, cls = w.def.cls;
     const gsk = Skins.of(w, this), gk = id + Skins.key(gsk);
-    if (u.gunId !== gk) { u.gunId = gk; const G2 = gunGeo(id, gsk); u.gun.userData.geoHi = G2.geo; u.gun.userData.geoLo = G2.geoLo; u.gun.geometry = R.quality === 'high' ? G2.geo : G2.geoLo; u.gunGlow.geometry = G2.glow || new THREE.BufferGeometry(); }
+    if (u.gunId !== gk) { u.gunId = gk; { const LN = gsk && SKINS[gsk.id] ? SKIN_LINES[SKINS[gsk.id].line] : null, ar = id === 'knife' && LN && LN.melee ? MELEE_ARCH[LN.melee] : null; u.gunTp = ar && ar.tp ? ar.tp : null; } const G2 = gunGeo(id, gsk); u.gun.userData.geoHi = G2.geo; u.gun.userData.geoLo = G2.geoLo; u.gun.geometry = R.quality === 'high' ? G2.geo : G2.geoLo; u.gunGlow.geometry = G2.glow || new THREE.BufferGeometry(); }
     const pose = cls === 'melee' || cls === 'blades' ? GUN_POSE.knife : (cls === 'pistol' || id === 'snub') ? GUN_POSE.pistol : cls === 'charge' ? GUN_POSE.charge : GUN_POSE.long;
     u.gun.position.set(pose.gun[0], pose.gun[1], pose.gun[2]);
+    { const tp = pose === GUN_POSE.knife && u.gunTp; if (tp) u.gun.rotation.set(tp[0], tp[1], tp[2]); else if (u.gun.rotation.x || u.gun.rotation.y || u.gun.rotation.z) u.gun.rotation.set(0, 0, 0); }   // upright swords in third person too
     const gx = pose.gun[0], gy = pose.gun[1], gz = pose.gun[2], swd = u.sw;
     tmpA.set(gx, gy - 0.05, gz + 0.02);
     if (pose === GUN_POSE.knife) { tmpB.set(-0.28, -0.12, -0.05); tmpA.set(gx, gy - 0.015, gz + 0.045); }
@@ -9485,8 +9567,8 @@ function melee(ag, heavy) {
     if (dist < bd && to.normalize().dot(d) > 0.72 && World.los(o, tmpB.set(a.pos.x, a.pos.y + 1, a.pos.z))) { bd = dist; best = a; }
   }
   if (best) {
-    const vf = dirFromAngles(best.yaw, 0, new V3()), toV = new V3(best.pos.x - ag.pos.x, 0, best.pos.z - ag.pos.z).normalize();
-    applyDamage(best, vf.dot(toV) > 0.5 ? 150 : heavy ? 75 : 50, ag, { part: 'body', weapon: 'Edge', wid: 'knife' });
+    const bs = Backstab.strike(ag, best, heavy);   // rear arc: an instant elimination through any health and shields
+    applyDamage(best, bs.dmg, ag, { part: 'body', weapon: 'Edge', wid: 'knife', backstab: bs.back });
     FX.emit('blood', tmpA.set(best.pos.x, best.pos.y + 1.2, best.pos.z), { n: 6 });
   }
 }
@@ -9576,6 +9658,34 @@ function killAgent(victim, attacker, info) {
   if (victim === G.player) UI.onPlayerDeath(attacker, info);
 }
 
+// ============================================================ MELEE BACKSTAB: a hit from behind is an instant elimination
+// Classic tactical-shooter knife rules: from the front a light slash does 50 and a heavy one 75; from behind any melee hit
+// eliminates outright, whatever health, shields or regen the target has left. "Behind" is two dot products on the
+// ground plane, so height and pitch don't matter:
+//   facing   attacker forward · victim forward ≥ 0.5   (both looking the same way, within ±60°)
+//   behind   victim forward · (victim − attacker)  ≥ 0.3   (the attacker is in the rear arc, not beside or in front)
+// The front values and the 2.4 m reach / aim cone stay in melee(); this only decides the damage. Explicit immunities
+// (Fade Out's intangibility, Kill Shield, a Kill Contract duel) still apply, since applyDamage keeps those checks.
+const Backstab = {
+  FACING: 0.5, BEHIND: 0.3, FRONT: 50, HEAVY: 75,
+  stats: { swings: 0, backstabs: 0, front: 0 },
+  flat(yaw, out) { return out.set(-Math.sin(yaw), 0, -Math.cos(yaw)); },
+  isBehind(att, vic) {
+    const fa = this.flat(att.yaw, this._a || (this._a = new V3())), fv = this.flat(vic.yaw, this._b || (this._b = new V3()));
+    const to = (this._c || (this._c = new V3())).set(vic.pos.x - att.pos.x, 0, vic.pos.z - att.pos.z); if (to.lengthSq() < 1e-6) return false; to.normalize();
+    return fa.dot(fv) >= this.FACING && fv.dot(to) >= this.BEHIND;
+  },
+  // damage for one melee hit: lethal from behind (everything the victim has left, so the kill log stays truthful)
+  strike(att, vic, heavy) {
+    this.stats.swings++;
+    if (this.isBehind(att, vic)) {
+      this.stats.backstabs++;
+      if (att.isHuman && att === G.player) G.later(0.05, () => { if (!vic.alive && typeof UI !== 'undefined' && UI.toast) UI.toast('Backstab', 'info'); });
+      return { dmg: Math.ceil(Math.max(1, vic.hp) + Math.max(0, vic.armor) + (vic.healPool || 0) + 1), back: true };
+    }
+    this.stats.front++; return { dmg: heavy ? this.HEAVY : this.FRONT, back: false };
+  },
+};
 // ============================================================ DROPPED WEAPONS & PICKUPS
 const Drops = {
   list: [],
@@ -9946,9 +10056,9 @@ const Abil = {
     G.later(0.6, pulse);
   },
   sweep(ag, p, name) {
-    const o = new V3(ag.pos.x, 0, ag.pos.z), yaw = ag.yaw, dir = new V3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    const o = new V3(ag.pos.x, World.vert ? ag.pos.y : 0, ag.pos.z), yaw = ag.yaw, dir = new V3(-Math.sin(yaw), 0, -Math.cos(yaw));
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(p.w, 3.5, 0.6), new THREE.MeshBasicMaterial({ color: ag.A.accent, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-    mesh.rotation.y = yaw; mesh.position.set(o.x, 1.75, o.z); R.scene.add(mesh);
+    mesh.rotation.y = yaw; mesh.position.set(o.x, o.y + 1.75, o.z); R.scene.add(mesh);
     this.sweeps.push({ o, dir, len: p.len, w: p.w, front: 0, speed: p.speed || 26, owner: ag, p, mesh, hit: new Set(), name });
     Sfx.ability('wave', ag.pos);
   },
@@ -9997,7 +10107,7 @@ const Abil = {
       np = p.pos.clone().addScaledVector(p.vel, h1);
       if (World.vert) landed = VW.fly(p, np, B);   // Vertical pool: floors at any height, decks, roofs, pit walls
       else {
-      const [cx, cz] = World.cellOf(np.x, np.z), h = World.solidAt(cx, cz);   // v36: barriers stop thrown utility
+      const [cx, cz] = World.cellOf(np.x, np.z), h = World.solidAtP(cx, cz, np);   // v36: barriers stop thrown utility (trees: only the trunk / canopy)
       if (h > 0.05 && np.y < h) {   // v37: dipping below the floor is the floor case below, not a wall hit (it used to reverse the throw)
         if (p.stick || p.impact) landed = true;
         else {
@@ -10036,7 +10146,7 @@ const Abil = {
       } else if (z.kind === 'orbital' && !live) z.mesh.material.opacity = 0.4 + 0.4 * Math.sin(now * 18);
       if (z.kind === 'fire' || z.kind === 'decay' || (z.kind === 'orbital' && live)) {
         const col = z.kind === 'decay' ? 0x9bdc3a : z.kind === 'orbital' ? z.color : 0xff6a20;
-        if (Math.random() < (R.quality === 'high' ? 0.9 : 0.3)) { const a = rand(0, TAU), rr = Math.sqrt(Math.random()) * z.r; FX.emit(z.kind === 'decay' ? 'glow' : 'fire', tmpA.set(z.pos.x + Math.cos(a) * rr, 0.2, z.pos.z + Math.sin(a) * rr), { n: z.kind === 'orbital' ? 3 : 2, speed: 1, up: 2.5, life: 0.6, size: z.kind === 'orbital' ? 0.6 : 0.35, g: -2, color: col }); }
+        if (Math.random() < (R.quality === 'high' ? 0.9 : 0.3)) { const a = rand(0, TAU), rr = Math.sqrt(Math.random()) * z.r; FX.emit(z.kind === 'decay' ? 'glow' : 'fire', tmpA.set(z.pos.x + Math.cos(a) * rr, z.pos.y + 0.2, z.pos.z + Math.sin(a) * rr), { n: z.kind === 'orbital' ? 3 : 2, speed: 1, up: 2.5, life: 0.6, size: z.kind === 'orbital' ? 0.6 : 0.35, g: -2, color: col }); }
         if (z.kind === 'orbital' && !z.beam) {
           const m = new THREE.Mesh(new THREE.CylinderGeometry(z.r, z.r, 60, 32, 1, true), new THREE.MeshBasicMaterial({ color: z.color, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
           m.position.set(z.pos.x, 30, z.pos.z); R.scene.add(m); z.beam = m; Sfx.boom(z.pos, true); R.flashLight(tmpA.set(z.pos.x, 3, z.pos.z), z.color, 8, 1.2, 25);
@@ -10052,11 +10162,12 @@ const Abil = {
         for (const a of G.agents) {
           if (!a.alive) continue;
           const d = Math.hypot(a.pos.x - z.pos.x, a.pos.z - z.pos.z); if (d > z.r) continue;
+          if (World.vert && z.kind !== 'smoke' && z.kind !== 'orbital' && !VUtil.zoneTouches(z, a)) continue;   // Vertical: only the zone's own level
           const enemy = this.isEnemy(a, z.owner), ally = !enemy;
           switch (z.kind) {
-            case 'fire': if (a === z.owner && z.heal) a.hp = Math.max(a.hp, Math.min(100, a.hp + z.heal * 0.25)); else if (enemy && a.pos.y < 2.5) applyDamage(a, z.dps * 0.25, z.owner, { part: 'body', weapon: z.name || 'Fire' }); break;
-            case 'decay': if (enemy && a.pos.y < 2.5) applyDamage(a, z.dps * 0.25, z.owner, { part: 'body', weapon: z.name || 'Decay', decay: true }); break;
-            case 'slow': if (a.pos.y < 2.5) a.applyStatus('slow', 0.4, 0.5); break;
+            case 'fire': if (a === z.owner && z.heal) a.hp = Math.max(a.hp, Math.min(100, a.hp + z.heal * 0.25)); else if (enemy && a.pos.y - z.pos.y < 2.5) applyDamage(a, z.dps * 0.25, z.owner, { part: 'body', weapon: z.name || 'Fire' }); break;
+            case 'decay': if (enemy && a.pos.y - z.pos.y < 2.5) applyDamage(a, z.dps * 0.25, z.owner, { part: 'body', weapon: z.name || 'Decay', decay: true }); break;
+            case 'slow': if (a.pos.y - z.pos.y < 2.5) a.applyStatus('slow', 0.4, 0.5); break;
             case 'smoke': if (z.decay && enemy && Math.hypot(d / z.r, (a.pos.y + 1 - z.mesh.position.y) / (z.r * 0.85)) < 1) applyDamage(a, z.decay * 0.25, z.owner, { part: 'body', weapon: 'Toxin', decay: true }); break;
             case 'stim': if (ally && age > 1) a.stimT = now + 4; break;
             case 'regen': if (ally) { a.hp = Math.max(a.hp, Math.min(100, a.hp + z.hps * 0.25)); if (z.armor && !z.given.has(a)) { z.given.add(a); a.armor = Math.min(75, a.armor + z.armor); } } break;
@@ -10076,7 +10187,7 @@ const Abil = {
       const left = w.until - now; if (left < 0.5) w.mesh.scale.y = Math.max(0.01, left * 2);
       // crossing detection
       for (const a of G.agents) {
-        if (!a.alive) continue;
+        if (!a.alive || (w.vb && !VUtil.inBand(w, a))) continue;
         const rx = a.pos.x - w.a0.x, rz = a.pos.z - w.a0.z, along = rx * w.dir.x + rz * w.dir.z, side = Math.sign(w.dir.x * rz - w.dir.z * rx);
         const prev = w.side.get(a); w.side.set(a, side);
         if (along < 0 || along > w.len || prev == null || prev === side) continue;
@@ -10087,7 +10198,7 @@ const Abil = {
         w.tick -= 0.25;
         for (const a of G.agents) {
           if (!a.alive) continue;
-          let near = false; for (const [p, q] of w.segs) { const m = tmpA.copy(p).add(q).multiplyScalar(0.5); if (Math.hypot(a.pos.x - m.x, a.pos.z - m.z) < 1.4) { near = true; break; } }
+          let near = false; if (w.vb) near = VUtil.nearBurn(w, a); else for (const [p, q] of w.segs) { const m = tmpA.copy(p).add(q).multiplyScalar(0.5); if (Math.hypot(a.pos.x - m.x, a.pos.z - m.z) < 1.4) { near = true; break; } }
           if (!near) continue;
           if (a === w.owner) a.hp = Math.max(a.hp, Math.min(100, a.hp + 3)); else if (this.isEnemy(a, w.owner)) applyDamage(a, 7.5, w.owner, { part: 'body', weapon: 'Firewall' });
         }
@@ -10124,9 +10235,10 @@ const Abil = {
     // sweeps (reveal / stun waves through walls)
     for (const s of this.sweeps) {
       s.front += s.speed * dt;
-      s.mesh.position.set(s.o.x + s.dir.x * s.front, 1.75, s.o.z + s.dir.z * s.front); s.mesh.material.opacity = 0.35 * (1 - s.front / s.len);
+      s.mesh.position.set(s.o.x + s.dir.x * s.front, s.o.y + 1.75, s.o.z + s.dir.z * s.front); s.mesh.material.opacity = 0.35 * (1 - s.front / s.len);
       for (const a of G.agents) {
         if (!this.isEnemy(a, s.owner) || s.hit.has(a)) continue;
+        if (World.vert && (a.pos.y - s.o.y > 2.6 || a.pos.y - s.o.y < -2.2)) continue;   // Vertical: the band's own level
         const rx = a.pos.x - s.o.x, rz = a.pos.z - s.o.z, al = rx * s.dir.x + rz * s.dir.z, lat = Math.abs(s.dir.x * rz - s.dir.z * rx);
         if (al > 0 && al <= s.front && lat < s.w / 2) { s.hit.add(a); this.applyFx(a, s.owner, { daze: s.p.daze, slow: s.p.slow, decay: s.p.decay, reveal: s.p.reveal, vuln: s.p.vuln, near: s.p.near, name: s.name }); if (s.p.knock) { a.vel.x += s.dir.x * s.p.knock; a.vel.z += s.dir.z * s.p.knock; a.vel.y = Math.max(a.vel.y, 3.5); } }
       }
@@ -10238,12 +10350,12 @@ const KINDS = {
   } },
   nearsight: { use(ag, p, tgt) { if (tgt) ag.yaw = this.yawTo(ag, tgt); this.sweep(ag, { len: p.len, w: p.w, near: p.dur, speed: 24 }, ag.A.abilities.Q.name); } },
   shadowSmoke: { use(ag, p, tgt) {
-    const pt = this.aimPoint(ag, p.range, tgt), o = ag.eye(new V3()), v = new V3(pt.x, 1.2, pt.z).sub(o).multiplyScalar(1 / 0.55);
+    const pt = this.aimPoint(ag, p.range, tgt), o = ag.eye(new V3()), v = new V3(pt.x, pt.y + 1.2, pt.z).sub(o).multiplyScalar(1 / 0.55);
     // the orb travels through the shadow realm: it ignores walls and lands exactly where it was projected
     const orb = new THREE.Mesh(SharedGeo.sph, new THREE.MeshBasicMaterial({ color: ag.A.accent, transparent: true, opacity: 0.9 })); orb.userData.sharedGeo = true; orb.scale.setScalar(0.18); orb.position.copy(o);
-    const to = new V3(pt.x, 1.4, pt.z), T = clamp(o.distanceTo(to) / 40, 0.25, 0.9); Sfx.ability('throw', o);
+    const to = new V3(pt.x, pt.y + 1.4, pt.z), T = clamp(o.distanceTo(to) / 40, 0.25, 0.9); Sfx.ability('throw', o);
     FX.temp(orb, T, q => { const k = Math.min(1, q.t / T); orb.position.lerpVectors(o, to, k); orb.position.y += Math.sin(k * Math.PI) * 1.5; if (Math.random() < 0.6) FX.emit('glow', orb.position, { n: 1, speed: 0.4, life: 0.4, size: 0.2, color: p.color || 0x24204a, g: 0 }); });
-    G.later(T, () => this.smoke(new V3(pt.x, 0, pt.z), p.r, p.dur, ag, p.color));
+    G.later(T, () => this.smoke(new V3(pt.x, pt.y, pt.z), p.r, p.dur, ag, p.color));
   } },
   shadowTP: { noCast: true, use(ag, p, tgt) {
     let pt = tgt ? Abil.snapWalk(tgt.clone().lift(0)) : null;
@@ -10257,7 +10369,7 @@ const KINDS = {
     const dir = new V3(-Math.sin(ag.yaw), 0, -Math.cos(ag.yaw)), mesh = devMesh([[SharedGeo.cyl, ag.A.accent, 0, 0.9, 0, 0.32, 1.8, 0.32], [SharedGeo.sph, 0xffffff, 0, 1.75, 0, 0.18, 0.18, 0.18]]);
     mesh.traverse(o => { if (o.material) { o.material.transparent = true; o.material.opacity = 0.55; } }); mesh.position.copy(ag.pos);
     const d = this.device({ kind: 'decoy', owner: ag, pos: ag.pos.clone(), mesh, hp: 1, radius: 0.5, dir, step: 0, tick: (dv, dt) => {
-      const nx = dv.pos.clone().addScaledVector(dv.dir, p.speed * dt); const [cx, cz] = World.cellOf(nx.x, nx.z); if (World.isWalkCell(cx, cz)) dv.pos.copy(nx);
+      const nx = dv.pos.clone().addScaledVector(dv.dir, p.speed * dt); if (VUtil.stepOk(dv.pos, nx)) dv.pos.copy(nx);
       dv.mesh.position.copy(dv.pos); if ((dv.step += dt) > 0.32) { dv.step = 0; Bots.noise(ag, dv.pos.clone(), 22, 'step'); }   // sounds like you
       let seen = false; const dp = dv.dp || (dv.dp = new V3()), ee = dv.ee || (dv.ee = new V3()), ed = dv.ed || (dv.ed = new V3()); dp.copy(dv.pos).lift(1.2);   // it pops when an enemy close by looks at it (or shoots it)
       for (const e of G.agents) if (this.isEnemy(e, ag) && e.pos.distanceTo(dv.pos) < 16) { e.eye(ee); e.dir(ed); const to = dp.clone().sub(ee).normalize(); if (ed.dot(to) > 0.85 && World.los(ee, dp)) seen = true; }
@@ -10288,7 +10400,7 @@ const KINDS = {
     if (!best) { if (ag.isHuman) UI.toast('Aim at an enemy in sight', 'info'); return false; }
     const until = G.time + p.dur; ag.duel = { with: best, until }; best.duel = { with: ag, until };
     this.reveal(best, ag.team, p.dur); this.reveal(ag, best.team, p.dur); this.selfTimer(ag, p.dur); Sfx.ability('ult', ag.pos);
-    for (const a of [ag, best]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 32), new THREE.MeshBasicMaterial({ color: ag.A.accent, transparent: true, opacity: 0.8 })); ring.rotation.x = -Math.PI / 2; R.scene.add(ring); FX.temp(ring, p.dur, o => { if (!a.alive || !(a.duel && a.duel.until > G.time)) { o.t = 1e9; return; } ring.position.set(a.pos.x, 0.1, a.pos.z); ring.scale.setScalar(1 + Math.sin(o.t * 6) * 0.08); }); }
+    for (const a of [ag, best]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 32), new THREE.MeshBasicMaterial({ color: ag.A.accent, transparent: true, opacity: 0.8 })); ring.rotation.x = -Math.PI / 2; R.scene.add(ring); FX.temp(ring, p.dur, o => { if (!a.alive || !(a.duel && a.duel.until > G.time)) { o.t = 1e9; return; } ring.position.set(a.pos.x, World.vert ? a.pos.y + 0.1 : 0.1, a.pos.z); ring.scale.setScalar(1 + Math.sin(o.t * 6) * 0.08); }); }
   } },
   // Murmur (≈ Hush)
   vortex: { use(ag, p, tgt) { const L = this.launch(ag, p.speed || 17, tgt, 14); this.proj(ag, 'vortex', L.o, L.v, { bounces: 1, color: ag.A.accent, onLand: q => {
@@ -10433,9 +10545,10 @@ const KINDS = {
   flashPop: {
     use(ag, p, tgt) {
       const o = ag.eye(new V3()); let pt;
-      if (tgt) pt = tgt.clone().setY(p.sky ? 3.5 : 1.8);
-      else { const d = ag.dir(new V3()); if (p.thru) pt = o.clone().addScaledVector(d, p.range); else pt = o.clone().addScaledVector(d, Math.max(1, Math.min(p.range, World.rayHit(o, d, p.range) - 0.8))); if (p.sky) pt.y = Math.max(pt.y, 3.5); }
-      pt.y = clamp(pt.y, 0.6, 5);
+      let fb = 0;
+      if (tgt) { fb = World.vert ? VW.floorY(tgt.x, tgt.z, tgt.y + 0.5) : 0; pt = tgt.clone().setY(fb + (p.sky ? 3.5 : 1.8)); }
+      else { const d = ag.dir(new V3()); if (p.thru) pt = o.clone().addScaledVector(d, p.range); else pt = o.clone().addScaledVector(d, Math.max(1, Math.min(p.range, World.rayHit(o, d, p.range) - 0.8))); if (World.vert) fb = VW.floorY(pt.x, pt.z, Math.min(pt.y, ag.pos.y + 4)); if (p.sky) pt.y = Math.max(pt.y, fb + 3.5); }
+      pt.y = clamp(pt.y, fb + 0.6, fb + 5);
       const v = pt.clone().sub(o).multiplyScalar(1 / p.delay);
       const pr = this.proj(ag, 'flashPop', o, v, { g: 0, bounces: 99, fuse: p.delay, color: 0xffffff, size: 0.1, onFuse: q => this.flash(q.pos, ag, p.dur) });
       pr.stick = false; pr.ghost = true; pr.update = null;
@@ -10721,6 +10834,225 @@ const KINDS = {
     }
   },
 };
+// ============================================================ VERTICAL UTILITY: abilities that respect floors at any height
+// Classic maps are flat (every floor is y = 0), and a lot of utility was written that way: wall curtains, smoke spheres,
+// ground zones and their damage checks, Fray's gate, Kilo-style anchors, blinks, solid walls and sweeps all assumed y = 0.
+// On Vertical maps that drew a fire wall two metres in the air over a sunken site, a sea wall poking through a roof, a
+// smoke floating above a pit, a molly on a heaven burning the people underneath it, and blinks that landed you on a 3 m
+// deck. Everything here only changes behaviour when World.vert is true, so Classic stays exactly as it was.
+//   walls       each 2 m segment sits on the floor under it (following stairs, dropping into pits, passing through walls
+//               at their base), a step in the floor splits the segment, the top stops at a roof, and sight / burn /
+//               crossing checks use that band instead of 0 … 4.5 m
+//   smokes      the sphere sits on the floor it landed on
+//   zones       molly / slow / decay / heal / stim discs sit on their floor and only touch players on that level
+//   gate        Fray's gate rolls along the floor: it drops off ledges, stops at walls and at steps it can't climb
+//   blink       lands on the floor at your level (stairs ok), never on a ledge above you, never inside a low ceiling
+//   landings    teleports (Hollow's shadow step / shadow walk, aimed placements) land on a real stand spot with headroom
+//   solid wall  drawn on each cell's floor
+//   sweeps      start at the caster's height and only catch players within reach of that band
+const VUtil = {
+  STAND: 1.75, CROUCH: 1.25,
+  stats: { walls: 0, splitSteps: 0, roofClips: 0, smokes: 0, zones: 0, gateStops: 0, blinks: 0, landFix: 0, landFail: 0 },
+  floor(x, z, hint) { return VW.floorY(x, z, hint); },
+  // the roof over a floor (Infinity when open, or when the slab is under that floor)
+  roof(x, z, fy) { const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL); if (!World.inb(cx, cz)) return Infinity; const i = cz * GW + cx; if (!World.ceilF[i]) return Infinity; const c = World.ceil[i]; return c > fy + 0.3 ? c : Infinity; },
+  // can something rolling along the floor at height y move into p? → the new floor height or NaN
+  rollTo(x, z, y) {
+    const [cx, cz] = World.cellOf(x, z); if (!World.inb(cx, cz)) return NaN; const i = cz * GW + cx;
+    if (World.voidC[i] || VW.wall(i) || (World.barrier[i] && World.barrierSolid(i))) return NaN;
+    const f = VW.floorY(x, z, y + 0.6); if (f - y > VW.STEP + 0.05) return NaN;   // a step it can't climb
+    if (VW.gap0(i) - f < 0.5 && !(World.deckF[i] && Math.abs(World.top[i] - f) < 0.05)) return NaN;
+    return f;
+  },
+  // a real place to stand near p (feet y ≈ p.y): floor or deck with crouch headroom, not lethal; spirals out 3 cells
+  landing(p) {
+    const ok = (cx, cz) => {
+      if (!World.inb(cx, cz)) return NaN; const i = cz * GW + cx; if (World.voidC[i] || VW.wall(i)) return NaN;
+      let best = NaN, bd = 1e9;
+      for (const L of [0, 1]) { const s = L ? VW.s1(i) : VW.s0(i); if (s !== s) continue; if ((L ? Infinity : VW.gap0(i)) - s < this.CROUCH) continue; if (VW.lethal(i, L)) continue; const d = Math.abs(s - p.y); if (d < bd) { bd = d; best = s; } }
+      return bd < 1.2 ? best : NaN;
+    };
+    const [cx, cz] = World.cellOf(p.x, p.z), y0 = ok(cx, cz);
+    if (y0 === y0) { p.y = y0; return p; }
+    for (let r = 1; r <= 3; r++) {
+      let bestC = null, bd = 1e9;
+      for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue; const y = ok(cx + dx, cz + dz); if (y !== y) continue; const d = Math.hypot(dx, dz); if (d < bd) { bd = d; bestC = [cx + dx, cz + dz, y]; } }
+      if (bestC) { this.stats.landFix++; p.set(bestC[0] * CELL + CELL / 2, bestC[2], bestC[1] * CELL + CELL / 2); return p; }
+    }
+    this.stats.landFail++; return null;
+  },
+  // ---------------------------------------------------------------- walls
+  // [[a, b, ya, yb, ta, tb], …] from the plain segment list: floor-following bases, steps split, tops clipped by roofs
+  wallBands(segs, y0, H) {
+    const out = []; let hint = y0 + 0.9;
+    const yAt = p => { const y = VW.floorY(p.x, p.z, hint); hint = y + 0.9; return y; };
+    const top = (p, y) => { const r = this.roof(p.x, p.z, y), t = Math.min(y + H, r - 0.02); if (t < y + H) this.stats.roofClips++; return Math.max(y + 0.4, t); };
+    let pa = segs[0][0], ya = yAt(pa);
+    for (const [, b] of segs) {
+      const yb = yAt(b);
+      if (Math.abs(yb - ya) > 0.6) {   // a floor step inside this 2 m: split at the middle so both halves stand on their floor
+        const m = pa.clone().lerp(b, 0.5); out.push([pa, m, ya, ya, top(pa, ya), top(m, ya)], [m, b, yb, yb, top(m, yb), top(b, yb)]); this.stats.splitSteps++;
+      } else out.push([pa, b, ya, yb, top(pa, ya), top(b, yb)]);
+      pa = b; ya = yb;
+    }
+    return out;
+  },
+  // fraction along segment s where the line a→b crosses it, the hit point and t along the ray (null if none)
+  inBand(w, a) {   // is agent a within the height band of the wall segment nearest to it?
+    let best = null, bd = 1e9;
+    for (const q of w.bands) { const m = (q[0].x + q[1].x) / 2, n = (q[0].z + q[1].z) / 2, d = (a.pos.x - m) ** 2 + (a.pos.z - n) ** 2; if (d < bd) { bd = d; best = q; } }
+    if (!best) return false; const base = (best[2] + best[3]) / 2, top = (best[4] + best[5]) / 2;
+    return a.pos.y > base - 1.0 && a.pos.y < top;
+  },
+  nearBurn(w, a) {
+    for (const q of w.bands) { const m = (q[0].x + q[1].x) / 2, n = (q[0].z + q[1].z) / 2; if (Math.hypot(a.pos.x - m, a.pos.z - n) < 1.4 && Math.abs(a.pos.y - (q[2] + q[3]) / 2) < 1.6) return true; }
+    return false;
+  },
+  // ---------------------------------------------------------------- per-zone height
+  zoneY(z) { return z.pos.y || 0; },
+  zoneTouches(z, a) { const dy = a.pos.y - (z.pos.y || 0); return dy > -1.2 && dy < 2.5; },
+  // rolling devices (decoys): one step along the floor
+  stepOk(from, to) {
+    if (!World.vert) { const [cx, cz] = World.cellOf(to.x, to.z); return World.isWalkCell(cx, cz); }
+    const f = this.rollTo(to.x, to.z, from.y); if (f !== f) return false; to.y = f; return true;
+  },
+};
+// ------------------------------------------------------------------ Abil wrappers (Vertical only)
+(() => {
+  const A = Abil, _curtain = A.curtain, _smoke = A.smoke, _zone = A.zone, _bs = A.blocksSight, _upd = A.update, _aim = A.aimPoint;
+  // walls: floor-following bands; geometry rebuilt while the wall rises / falls so every segment grows from its own floor
+  A.curtain = function (segs, owner, dur, o) {
+    if (!World.vert) return _curtain.call(this, segs, owner, dur, o);
+    const H = o.mega ? 6 : 4.5, y0 = o.y0 != null ? o.y0 : owner.pos.y, bands = VUtil.wallBands(segs, y0, H);
+    const w = _curtain.call(this, bands.map(q => [q[0], q[1]]), owner, dur, o);
+    w.bands = bands; w.vb = true; w.k = 0.05; w.kDrawn = -1; VUtil.stats.walls++;
+    w.mesh.scale.y = 1; this.vbWallGeo(w, w.k);
+    return w;
+  };
+  A.vbWallGeo = function (w, k) {
+    const pos = w.mesh.geometry.attributes.position, arr = pos.array; let o = 0;
+    for (const [a, b, ya, yb, ta, tb] of w.bands) {
+      const ha = ya + (ta - ya) * k, hb = yb + (tb - yb) * k;
+      const v = [a.x, ya, a.z, b.x, yb, b.z, b.x, hb, b.z, a.x, ya, a.z, b.x, hb, b.z, a.x, ha, a.z];
+      for (let n = 0; n < 18; n++) arr[o++] = v[n];
+    }
+    pos.needsUpdate = true; w.mesh.geometry.computeBoundingSphere(); w.kDrawn = k;
+  };
+  A.smoke = function (pos, r, dur, owner, color, decay) {
+    const z = _smoke.call(this, pos, r, dur, owner, color, decay);
+    if (World.vert && z && z.mesh) { const fy = VW.floorY(pos.x, pos.z, (pos.y || 0) + 0.4); z.pos.y = fy; z.mesh.position.y = fy + r * 0.62; VUtil.stats.smokes++; }
+    return z;
+  };
+  A.zone = function (kind, pos, r, dur, owner, o) {
+    const z = _zone.call(this, kind, pos, r, dur, owner, o);
+    if (World.vert && z && kind !== 'smoke') {
+      const fy = VW.floorY(pos.x, pos.z, (pos.y || 0) + 0.4); z.pos.y = fy; VUtil.stats.zones++;
+      if (z.mesh) z.mesh.position.y += fy;   // discs (0.04 / 0.06) and the stim / regen post (0) ride on the floor
+    }
+    return z;
+  };
+  A.blocksSight = function (a, b) {
+    if (!World.vert) return _bs.call(this, a, b);
+    // smokes exactly as before (their mesh already sits on the right floor)
+    const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, L2 = dx * dx + dy * dy + dz * dz;
+    for (const z of this.zones) {
+      if (z.kind !== 'smoke' || !z.mesh) continue; const s = z.mesh.scale.x; if (s < 0.05) continue;
+      const cy = z.mesh.position.y, cx = z.pos.x, cz = z.pos.z;
+      let t = ((cx - a.x) * dx + (cy - a.y) * dy + (cz - a.z) * dz) / (L2 || 1); t = clamp(t, 0, 1);
+      const px = a.x + dx * t - cx, py = (a.y + dy * t - cy) / 0.85, pz = a.z + dz * t - cz;
+      if (px * px + py * py + pz * pz < (s * 1.03) ** 2) return true;
+    }
+    for (const w of this.walls) {
+      const k = w.vb ? w.k : w.mesh.scale.y; if (k < 0.05) continue;
+      if (!w.vb) { for (const [p, q] of w.segs) { const den = (q.x - p.x) * dz - (q.z - p.z) * dx; if (Math.abs(den) < 1e-6) continue; const t = ((q.x - p.x) * (p.z - a.z) - (q.z - p.z) * (p.x - a.x)) / den, u = (dx * (p.z - a.z) - dz * (p.x - a.x)) / den; if (t >= 0 && t <= 1 && u >= 0 && u <= 1 && a.y + dy * t < w.H * k) return true; } continue; }
+      for (const [p, q, ya, yb, ta, tb] of w.bands) {
+        const den = (q.x - p.x) * dz - (q.z - p.z) * dx; if (Math.abs(den) < 1e-6) continue;
+        const t = ((q.x - p.x) * (p.z - a.z) - (q.z - p.z) * (p.x - a.x)) / den, u = (dx * (p.z - a.z) - dz * (p.x - a.x)) / den;
+        if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+        const y = a.y + dy * t, base = ya + (yb - ya) * u, top = base + ((ta + (tb - ta) * u) - base) * k;
+        if (y > base - 0.05 && y < top) return true;
+      }
+    }
+    return false;
+  };
+  A.update = function (dt) {
+    _upd.call(this, dt);
+    if (!World.vert) return;
+    const now = G.time;
+    for (const w of this.walls) {
+      if (!w.vb) continue;
+      let k = Math.min(1, 0.05 + (now - w.t0) * 3); const left = w.until - now; if (left < 0.5) k = Math.max(0.01, left * 2);
+      w.k = k; w.mesh.scale.y = 1; if (Math.abs(k - w.kDrawn) > 0.004) this.vbWallGeo(w, k);
+    }
+  };
+  // aimed placements and teleports: a real stand spot with headroom near the aimed floor
+  A.aimPoint = function (ag, range, tgt) {
+    const p = _aim.call(this, ag, range, tgt); if (!World.vert) return p;
+    const q = VUtil.landing(p.clone()); if (q) p.copy(q); return p;
+  };
+})();
+// ------------------------------------------------------------------ ability kinds (Vertical only)
+(() => {
+  const K = KINDS;
+  // fire wall: runs along the floor from your feet; stops at walls and at a rise it can't climb (as on Classic)
+  const _fw = K.firewall.use;
+  K.firewall.use = function (ag, p, tgt) {
+    if (!World.vert) return _fw.call(this, ag, p, tgt);
+    const yaw = tgt ? this.yawTo(ag, tgt) : ag.yaw, d = new V3(-Math.sin(yaw), 0, -Math.cos(yaw)), segs = [];
+    let a = ag.pos.clone().addScaledVector(d, 1.2), y = ag.pos.y; a.y = VW.floorY(a.x, a.z, y + 0.6); y = a.y;
+    for (let i = 0; i < p.len; i++) {
+      const q = a.clone().addScaledVector(d, 1.8), [cx, cz] = World.cellOf(q.x, q.z); if (!World.inb(cx, cz)) break; const ci = cz * GW + cx;
+      if (VW.wall(ci) || (World.barrier[ci] && World.barrierSolid(ci))) break;
+      const f = VW.floorY(q.x, q.z, y + 0.6); if (f - y > 1.5 || VW.lowTop(ci) - y > 1.5 && !(World.deckF[ci] && Math.abs(World.top[ci] - f) < 0.05)) break;
+      q.y = f; segs.push([a, q]); a = q; y = f;
+    }
+    if (!segs.length) return false;
+    this.curtain(segs, ag, p.dur, { color: 0xff6a2a, fire: true, y0: ag.pos.y });
+  };
+  // Fray's gate: rolls along the floor at its own height
+  const _gate = K.gate.use;
+  K.gate.use = function (ag, p, tgt, def, key) {
+    if (!World.vert) return _gate.call(this, ag, p, tgt, def, key);
+    const dir = new V3(-Math.sin(ag.yaw), 0, -Math.cos(ag.yaw)), mesh = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.07, 6, 20), new THREE.MeshBasicMaterial({ color: ag.A.accent })); mesh.position.copy(ag.pos).lift(0.3); R.scene.add(mesh);
+    const s = { pos: ag.pos.clone(), mesh, dir, t: 0, stopped: false }; ag.abilState[key] = s;
+    const step = () => {
+      if (ag.abilState[key] !== s) return; s.t += 0.05;
+      if (s.t < p.life) {
+        if (!s.stopped) { const nx = s.pos.clone().addScaledVector(dir, p.speed * 0.05), f = VUtil.rollTo(nx.x, nx.z, s.pos.y); if (f === f && nx.x > CELL && nx.z > CELL && nx.x < (GW - 1) * CELL && nx.z < (GH - 1) * CELL) { nx.y = f; s.pos.copy(nx); } else { s.stopped = true; VUtil.stats.gateStops++; } }
+        mesh.position.set(s.pos.x, s.pos.y + 0.3, s.pos.z); mesh.rotation.y += 0.3; G.later(0.05, step);
+      } else if (s.t < p.life + 25) G.later(0.25, () => { s.t += 0.2; step(); }); else { R.scene.remove(mesh); ag.abilState[key] = null; }
+    };
+    G.later(0.05, step);
+    if (ag.ai) G.later(rand(1.2, 2.2), () => { if (ag.alive && ag.abilState[key] === s) K.gate.reactivate.call(this, ag, def, key); });
+  };
+  // anchor: the marker sits on your floor
+  const _anc = K.anchor.use;
+  K.anchor.use = function (ag, p, tgt, def, key) { const r = _anc.call(this, ag, p, tgt, def, key); if (World.vert && ag.abilState[key] && ag.abilState[key].mesh) ag.abilState[key].mesh.position.y = ag.pos.y + 0.08; return r; };
+  // blink: floor at your level on arrival, with headroom; never up onto a ledge
+  const _blink = K.blink.use;
+  K.blink.use = function (ag, p, tgt) {
+    if (!World.vert) return _blink.call(this, ag, p, tgt);
+    const yaw = tgt ? this.yawTo(ag, tgt) : ag.yaw, d = new V3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    let t = p.range; for (const hy of [0.4, 1.4]) t = Math.min(t, World.rayHit(tmpA.set(ag.pos.x, ag.pos.y + hy, ag.pos.z), d, p.range));
+    t -= 0.6; if (t < 1) return false;
+    const from = ag.pos.clone(), to = ag.pos.clone().addScaledVector(d, t);
+    to.y = VW.groundAt(to.x, to.z, 0.38, ag.pos.y); if (to.y < VW.MIN_Y + 0.5) to.y = VW.floorY(to.x, to.z, ag.pos.y + 0.5);
+    if (VW.headroom(to.x, to.z, to.y) < VUtil.CROUCH) { const q = VUtil.landing(to.clone()); if (!q || Math.abs(q.y - ag.pos.y) > 1.5) return false; to.copy(q); }
+    VUtil.stats.blinks++;
+    for (const q of [from, to]) FX.emit('glow', tmpA.copy(q).lift(1), { n: 18, speed: 2.5, life: 0.5, size: 0.22, color: ag.A.accent, g: 0 });
+    ag.pos.copy(to); ag.vel.set(0, 0, 0); Sfx.ability('tp', to);
+  };
+  // solid wall: each cell's block stands on that cell's floor
+  const _ws = K.wallSolid.use;
+  K.wallSolid.use = function (ag, p, tgt) {
+    const n0 = this.solids.length, r = _ws.call(this, ag, p, tgt); if (!World.vert || this.solids.length === n0) return r;
+    const s = this.solids[this.solids.length - 1], B = new GeoBuf(), col = shade(ag.A.accent, 0.55); let base = Infinity;
+    for (const c of s.hd.cells) base = Math.min(base, World.fy[c.i]);
+    for (const c of s.hd.cells) { const x = c.i % GW, z = (c.i / GW) | 0, f = World.fy[c.i] - base; B.box(x * CELL + 0.05, z * CELL + 0.05, x * CELL + CELL - 0.05, z * CELL + CELL - 0.05, f, f + p.h, col, (Math.random() - 0.5) * 0.1); B.box(x * CELL + 0.1, z * CELL + 0.1, x * CELL + CELL - 0.1, z * CELL + CELL - 0.1, f + p.h, f + p.h + 0.08, shade(ag.A.accent, 0.9), 0); }
+    s.mesh.geometry.dispose(); s.mesh.geometry = B.geometry(false); s.mesh.position.y = base === Infinity ? 0 : base;
+    return r;
+  };
+})();
 // ============================================================ v37 BUY-PHASE SETUP (which utility may go out before the barriers drop)
 // Valorant lets Sentinels build their setup while the barriers are still up: trips, turrets, alarms, cameras and traps go
 // down on site before the round starts. Riftline did not allow any ability in the buy phase, which also left the bots'
@@ -12039,6 +12371,106 @@ const Brain = {
   },
 };
 
+// ============================================================ TEAM COHESION: attackers play together until the plant
+// The macro plan (default → set → exec) assumes the bots' own carrier walks the Spike in. When you carry it, or the hit
+// stalls, the bots used to sit alone on whatever cell they'd picked (a random spot on site during the execute) until
+// somebody planted: frozen, often far from you and from each other. This controller runs on top of the plan, decoupled
+// from it (it only reads the plan and hands bots a movement override for the frame), on a 4 Hz team tick:
+//   escort     you carry the Spike and you're away from the planned site: the bots form up around you instead
+//              (4–9 m slots, each watching outward), and the plan follows you onto any site you head for (20 m)
+//   regroup    a bot more than 24 m from every teammate for 5 s, outside its lurk / flank job: back to the pack
+//   stall      a bot frozen for 9 s before the plant, with nothing seen near it: it joins the team's push —
+//              onto the site with the carrier, or up to the stack that's waiting at the door
+// Every override expires within a second unless the tick renews it, so the plan regains control the moment the reason
+// is gone. Rank scales how tight the escort is (RankIQ) but never switches it off.
+const TeamCohesion = {
+  on: true, TICK: 0.25, ESCORT_R: [4, 9], FOLLOW_R: 20, AWAY_R: 24, LONE_R: 24, LONE_T: 5, STALL_T: 9,
+  stats: { escortTicks: 0, follows: 0, regroups: 0, stallBreaks: 0, said: 0 },
+  st: {},
+  reset() { this.st = {}; },
+  carrierOf(team) { return G.agents.find(a => a.team === team && a.alive && a.hasCharge && a.hasCharge()) || null; },
+  // ---------------------------------------------------------------- team tick (from Brain.update)
+  tick() {
+    const M = G.mode; if (!this.on || !M || !M.charge || M.phase !== 'live' || M.charge.state === 'planted') return;
+    const now = G.time; if (now < (this._t || 0)) return; this._t = now + this.TICK;
+    for (const team of [0, 1]) {
+      const plan = Brain.plans[team]; if (!plan || plan.side !== 'atk') continue;
+      const bots = G.agents.filter(a => a.team === team && a.alive && a.ai); if (!bots.length) continue;
+      const S = plan.site ? Brain.site(plan.site) : null, car = this.carrierOf(team), human = car && (car.isHuman || car.remote) && !G.autopilot ? car : null;
+      const t = this.st[team] || (this.st[team] = { escort: null, said: 0 });
+      // escort: a human carrier away from the planned site (or no site yet)
+      t.escort = null;
+      if (human && (!S || cpos(S.center).distanceTo(human.pos) > this.AWAY_R)) {
+        t.escort = human; this.stats.escortTicks++;
+        // the carrier heads onto a site: the plan follows and the swing is on them
+        for (const s of World.siteLetters) {
+          const c = cpos(Brain.site(s).center), d = c.distanceTo(human.pos);
+          if (d < this.FOLLOW_R && plan.site !== s && (plan.phase !== 'exec' || d < 13)) { Brain.follow(plan, bots, s, 'push'); this.stats.follows++; t.escort = null; break; }
+        }
+        if (t.escort && !t.said && bots[0]) { t.said = now; Brain.say(team, bots[0], 'With you — escorting the Spike', true); this.stats.said++; }
+      }
+      // per-bot bookkeeping: lone / frozen timers
+      for (const b of bots) {
+        const ai = b.ai, k = ai.coh || (ai.coh = { lone: 0, still: 0 });
+        const mates = G.agents.filter(a => a !== b && a.team === team && a.alive);
+        const near = mates.length ? Math.min(...mates.map(a => a.pos.distanceTo(b.pos))) : 0;
+        const busy = ai.target || Bots.visibleEnemy(b) || (ai.hit && now < ai.hit.until) || b.planting > 0 || (ai.order && ai.order.until > now);
+        const job = b === plan.lurker || b === plan.anchor || b === car;
+        k.lone = !job && !busy && near > this.LONE_R && (plan.phase === 'set' || plan.phase === 'exec') ? k.lone + this.TICK : 0;
+        const sp = Math.hypot(b.vel.x, b.vel.z), seen = Brain.knownNear(team, b.pos, 25, 4) > 0;
+        k.still = !job && !busy && !seen && sp < 0.6 && plan.phase !== 'default' ? k.still + this.TICK : 0;
+        k.mode = null;
+        if (t.escort && b !== car && b !== plan.lurker) { k.mode = 'escort'; continue; }
+        if (k.lone >= this.LONE_T && S) {   // only a straggler: farther from the planned site than the pack is (never pull a bot back off the hit)
+          const pack = mates.slice().sort((a, c) => a.pos.distanceTo(b.pos) - c.pos.distanceTo(b.pos)).slice(0, 2), sc = cpos(S.center);
+          const pc = pack.reduce((s, a) => s.add(a.pos), new V3()).multiplyScalar(1 / Math.max(1, pack.length));
+          if (pack.length && b.pos.distanceTo(sc) > pc.distanceTo(sc) + 6) { k.mode = 'regroup'; if (k.lone === this.LONE_T) this.stats.regroups++; continue; }
+        }
+        if (k.still >= this.STALL_T) { k.mode = 'push'; if (Math.abs(k.still - this.STALL_T) < 1e-6) this.stats.stallBreaks++; }
+      }
+    }
+  },
+  // ---------------------------------------------------------------- per-bot override (from Brain.drive); true = handled
+  drive(ag, dt) {
+    const M = G.mode, ai = ag.ai, k = ai && ai.coh; if (!this.on || !k || !k.mode || !M || M.phase !== 'live' || M.charge.state === 'planted') return false;
+    if (ai.target || Bots.visibleEnemy(ag) || (ai.order && ai.order.until > G.time)) return false;   // fights and your orders come first
+    const plan = Brain.plans[ag.team], team = ag.team, t = this.st[team];
+    if (k.mode === 'escort' && t && t.escort && t.escort.alive) return this.escort(ag, dt, t.escort, plan);
+    if (k.mode === 'regroup') {
+      const mates = G.agents.filter(a => a !== ag && a.team === team && a.alive).sort((a, b) => a.pos.distanceTo(ag.pos) - b.pos.distanceTo(ag.pos)).slice(0, 2);
+      if (!mates.length) return false; const c = mates.reduce((s, a) => s.add(a.pos), new V3()).multiplyScalar(1 / mates.length);
+      if (Bots.moveTo(ag, c, { tol: 5 })) { k.lone = 0; k.mode = null; return false; } Bots.faceMove(ag, dt); return true;
+    }
+    if (k.mode === 'push') {
+      const S = plan && plan.site ? Brain.site(plan.site) : null; if (!S) return false;
+      const car = this.carrierOf(team), goal = car && car !== ag ? car.pos : cpos(pick(S.zone));
+      if (!ai.cohGoal || G.time > ai.cohGoalT) { ai.cohGoal = goal.clone(); ai.cohGoalT = G.time + 4; }
+      if (Bots.moveTo(ag, ai.cohGoal, { tol: 3 })) { k.still = 0; k.mode = null; ai.cohGoal = null; return false; } Bots.faceMove(ag, dt); return true;
+    }
+    return false;
+  },
+  // formation around the carrier: a slot per bot on a ring behind / beside them, looking outward along their heading
+  escort(ag, dt, car, plan) {
+    const ai = ag.ai, mates = G.agents.filter(a => a.team === ag.team && a.alive && a.ai && a !== car).sort((a, b) => a.uid - b.uid), idx = Math.max(0, mates.indexOf(ag)), n = Math.max(1, mates.length);
+    const iq = Bots.D.iq != null ? Bots.D.iq : 0.5, r = lerp(this.ESCORT_R[1], this.ESCORT_R[0], iq) + (idx % 2) * 1.5;
+    const f = car.dir(new V3()); f.y = 0; if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize();
+    const ang = Math.PI + (idx - (n - 1) / 2) * (Math.PI * 0.9 / Math.max(1, n - 1 || 1));   // a fan behind the carrier
+    const slot = car.pos.clone().add(new V3(f.x * Math.cos(ang) - f.z * Math.sin(ang), 0, f.x * Math.sin(ang) + f.z * Math.cos(ang)).multiplyScalar(r));
+    Abil.snapWalk(slot, car.pos.y + 0.5);
+    const d = ag.pos.distanceTo(car.pos);
+    if (d > r + 6) { ag.input.walk = false; Bots.moveTo(ag, slot, { tol: 1.5 }); Bots.faceMove(ag, dt); return true; }
+    if (Bots.moveTo(ag, slot, { tol: 1.6 })) { const look = slot.clone().addScaledVector(new V3(slot.x - car.pos.x, 0, slot.z - car.pos.z).normalize(), 12).lift(1.45); Brain.holdAngle(ag, dt, look); }
+    else { ag.input.walk = d < r + 2; Bots.faceMove(ag, dt); }
+    return true;
+  },
+};
+// hooks: the team tick after the macro update, the per-bot override before the plan drives an attacker
+(() => {
+  const _upd = Brain.update, _drive = Brain.drive, _rs = Brain.roundStart;
+  Brain.update = function (dt) { const r = _upd.apply(this, arguments); TeamCohesion.tick(); return r; };
+  Brain.drive = function (ag, dt) { const plan = this.plans[ag.team]; if (plan && plan.side === 'atk' && TeamCohesion.drive(ag, dt)) return; return _drive.apply(this, arguments); };
+  if (_rs) Brain.roundStart = function () { TeamCohesion.reset(); return _rs.apply(this, arguments); };
+})();
 // ============================================================ v34 BUY-PHASE STAGING (bot positioning while the barriers are up)
 // Defenders walk out to the hold Brain gave them (on site, on a perch, or at the front of their zone) and watch its angle;
 // attackers spread to the edge of their zone nearest their default lane, so the team is already split left / mid / right
@@ -13983,7 +14415,7 @@ const MMProj = {
     for (let i = 0, t = 0; i < 120; i++, t += dt) {
       if (t >= fuse) break;
       if (lat) vel.addScaledVector(lat, dt);
-      vel.y -= g * dt; const np = pos.clone().addScaledVector(vel, dt), [cx, cz] = World.cellOf(np.x, np.z), h = World.solidAt(cx, cz);
+      vel.y -= g * dt; const np = pos.clone().addScaledVector(vel, dt), [cx, cz] = World.cellOf(np.x, np.z), h = World.solidAtP(cx, cz, np);
       let landed = false;
       if (World.vert) { const q = { pos, vel, stick: ex.stick, impact: ex.impact, bounces: b }; landed = VW.fly(q, np, Ballistics); b = q.bounces; }
       else {
@@ -14466,13 +14898,13 @@ class PlantMode {
   // an attacker walking over a dropped Charge picks it up (the dropper can't instantly re-grab it); buy phase and live play
   pickupCharge(dt) {
     const c = this.charge; c.mesh.rotation.y += dt;
-    for (const a of G.agents) if (a.alive && this.sides[a.team] === 'atk' && Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) < 1.1 && !(c.dropBy === a && G.time - c.dropT < 1.5)) {
+    for (const a of G.agents) if (a.alive && this.sides[a.team] === 'atk' && Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) < 1.1 && PlantRules.reach(a, c.pos) && !(c.dropBy === a && G.time - c.dropT < 1.5)) {
       this.giveCharge(a); if (this.phase === 'buy' && c.dropBy && c.dropBy !== a && c.dropBy.isHuman && a.team === G.player.team) UI.toast(a.name + ' picked up the Charge', 'ally'); break; }
   }
   dropCharge(a) {
     if (!a.weapons.charge) return;
     a.weapons.charge = null; if (a.slot === 'charge') a.slot = a.bestSlot();
-    this.charge.state = 'dropped'; this.charge.carrier = null; this.charge.pos.set(a.pos.x, 0, a.pos.z); this.charge.dropT = G.time; this.charge.dropBy = a; this.charge.forHuman = null;
+    this.charge.state = 'dropped'; this.charge.carrier = null; this.charge.pos.set(a.pos.x, PlantRules.floorAt(a.pos), a.pos.z); this.charge.dropT = G.time; this.charge.dropBy = a; this.charge.forHuman = null;
     this.charge.mesh.visible = true; this.charge.mesh.position.copy(this.charge.pos);
   }
   purchase(ag, id) {
@@ -14559,7 +14991,9 @@ class PlantMode {
       for (const a of G.agents) {
         if (!a.alive || !a.weapons.charge || this.phase !== 'live') { a.planting = 0; continue; }
         const want = a.isHuman && !G.autopilot ? (a.slot === 'charge' && (Input.act('charge') && Input.holdPlantT > 0.25 || a.input.fire)) : a.wantPlant;
-        if (want && World.zoneAt(a.pos.x, a.pos.z) && a.grounded && !(a.st.detainU > G.time)) {
+        const surf = want && World.zoneAt(a.pos.x, a.pos.z) && a.grounded ? PlantRules.ok(a) : false;   // ground only: no crate / box / pillar tops
+        if (want && !surf && World.zoneAt(a.pos.x, a.pos.z)) { if (a.isHuman && !G.autopilot) PlantRules.hint(a); else if (a.grounded) PlantRules.redirect(a); }
+        if (want && surf && !(a.st.detainU > G.time)) {
           if (a.planting === 0) { Sfx.ability('default', a.pos); G.noise(a, a.pos, 35, 'plant'); }
           a.planting += dt; if (a.planting >= 4) this.plant(a);
         } else a.planting = 0;
@@ -14573,7 +15007,7 @@ class PlantMode {
       let df = null;
       for (const a of G.agents) {
         if (!a.alive || this.sides[a.team] !== 'def') { a.defusing = 0; continue; }
-        const near = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) < 1.7 && a.grounded && !(a.st.detainU > G.time);
+        const near = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) < 1.7 && PlantRules.reach(a, c.pos) && a.grounded && !(a.st.detainU > G.time);
         const want = a.isHuman && !G.autopilot ? (Input.act('use') || Input.act('charge')) : a.wantDefuse;
         if (near && want && !df && (!this.defuser || this.defuser === a)) df = a; else a.defusing = 0;
       }
@@ -14693,6 +15127,55 @@ const EconRules = {
   table() { const rows = ['start', 'cap', 'kill', 'win', 'loss1', 'loss2', 'loss3', 'plant', 'saved', 'ot']; const get = (P, k) => k.startsWith('loss') ? P.loss[+k[4] - 1] : P[k]; return rows.map(k => ({ k, valorant: get(this.PRESETS.valorant, k), v37: get(this.PRESETS.v37, k), v38: get(this.PRESETS.v38, k) })); },
 };
 EconRules.apply('v38');
+// ============================================================ PLANT RULES: ground-only Spike plants, same-level pickups and defuses
+// As in Valorant, the Spike goes down only on the ground of a site: the site floor, its stairs and ramps, or a walkable
+// on-site heaven / deck. Never on a crate, box, pillar or any prop top, and never from mid-air. A plant check looks at
+// the planter's feet, not just the cell under its centre, so standing on a crate's edge over site floor doesn't count.
+// On Vertical maps a dropped Spike sits on the floor it fell on, and it can only be picked up or defused from that level
+// (2D range alone let a player under a deck grab or defuse a Spike on top of it).
+const PlantRules = {
+  TOL: 0.14, REACH_Y: 1.3,
+  stats: { ok: 0, rejected: 0, why: {}, redirected: 0 },
+  // ground height of a cell that counts as plantable ground: its floor (walkable cell, stairs) or a walkable deck top
+  groundYs(i) {
+    const W = World, out = [];
+    if (W.vert) { if (W.walk[i] || Mech.doorAt[i]) out.push(W.fy[i]); if (W.deckF[i]) out.push(W.top[i]); }
+    else if (W.walk[i]) out.push(0);
+    return out;
+  },
+  // null when `ag` may plant where it stands, otherwise the reason
+  why(ag) {
+    const W = World, x = ag.pos.x, z = ag.pos.z;
+    if (!W.zoneAt(x, z)) return 'zone';
+    if (!ag.grounded) return 'air';
+    const [cx, cz] = W.cellOf(x, z); if (!W.inb(cx, cz)) return 'zone';
+    const y = ag.pos.y;
+    // the feet must rest on plantable ground: the centre cell's floor / deck, or (stairs, a ramp edge) a walkable neighbour
+    // under the footprint at exactly the feet height. A prop top under the footprint (crate / box / pillar) is never ground.
+    if (this.groundYs(cz * GW + cx).some(g => Math.abs(g - y) < this.TOL)) return null;
+    const r = 0.38;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dz) continue; const nx = cx + dx, nz = cz + dz; if (!W.inb(nx, nz)) continue;
+      const qx = clamp(x, nx * CELL, nx * CELL + CELL), qz = clamp(z, nz * CELL, nz * CELL + CELL); if ((x - qx) ** 2 + (z - qz) ** 2 > r * r) continue;
+      if (this.groundYs(nz * GW + nx).some(g => Math.abs(g - y) < this.TOL)) return null;
+    }
+    return 'prop';
+  },
+  ok(ag) { const w = this.why(ag); if (w) { this.stats.rejected++; this.stats.why[w] = (this.stats.why[w] || 0) + 1; } return !w; },
+  // same level as a Spike on the floor (Classic: always)
+  reach(ag, p) { return !World.vert || Math.abs(ag.pos.y - p.y) < this.REACH_Y; },
+  // the floor under a point (Classic: 0)
+  floorAt(p) { return World.vert ? VW.floorY(p.x, p.z, p.y + 0.6) : 0; },
+  // a bot carrier that wants to plant on a prop: send it to the nearest real plant cell of that site instead
+  redirect(ag) {
+    if (!ag.ai) return; const L = World.siteAt(ag.pos.x, ag.pos.z) || (ag.ai.plantSite); const S = L && World.sites[L]; if (!S) return;
+    const [cx, cz] = World.cellOf(ag.pos.x, ag.pos.z); let best = null, bd = 1e9;
+    for (const q of S.plant) { if (q[0] === cx && q[1] === cz) continue; const d = Math.hypot(q[0] - cx, q[1] - cz); if (d < bd) { bd = d; best = q; } }
+    if (best) { ag.ai.plantSpot = cpos(best); ag.ai.path = null; this.stats.redirected++; }
+  },
+  // HUD hint for the human holding the plant key on a prop
+  hint(ag) { const w = this.why(ag); if (w === 'prop' && G.time - (this._hintT || -9) > 1.5) { this._hintT = G.time; UI.toast('Plant on the ground — not on props or ledges', 'info'); } },
+};
 // ============================================================ v38 GUN REQUESTS: one request board for the whole team
 // Valorant (PlayerAssist walkthrough; Riot dev ProgRocktopus; Act 3 patch 1.10 via GGRecon):
 //   · right-click a gun you can't afford in the buy menu to request it; it shows on teammates' buy menus
@@ -16023,7 +16506,7 @@ const Comms = {
     if (!atk) return;
     if (id === 'drop') {
       if (car === P) {   // you drop it a step ahead of you; the nearest attacker bot comes to secure it
-        M.dropCharge(P); const f = P.dir(new V3()); f.y = 0; f.normalize(); const q = ch.pos.clone().addScaledVector(f, 1.4); Abil.snapWalk(q); ch.pos.set(q.x, 0, q.z); ch.mesh.position.copy(ch.pos);
+        M.dropCharge(P); const f = P.dir(new V3()); f.y = 0; f.normalize(); const q = ch.pos.clone().addScaledVector(f, 1.4); Abil.snapWalk(q, P.pos.y + 0.5); ch.pos.set(q.x, World.vert ? q.y : 0, q.z); ch.mesh.position.copy(ch.pos);
         const b = nearest(ch.pos); if (b && !busyOr(b, { id: 'grab' })) { this.activate(b, 'grab', null, P); reply(b, 'Securing the Spike', true); }
         return;
       }
@@ -16077,7 +16560,7 @@ const Comms = {
       const d = Math.hypot(ag.pos.x - P.pos.x, ag.pos.z - P.pos.z);
       if (d > 2.6) { inp.walk = false; Bots.moveTo(ag, P.pos, { tol: 2.2 }); Bots.faceMove(ag, dt); return true; }
       if (this.busy(ag)) return true;
-      M.dropCharge(ag); ch.pos.set(P.pos.x, 0, P.pos.z); ch.mesh.position.copy(ch.pos); ch.forHuman = P;
+      M.dropCharge(ag); ch.pos.set(P.pos.x, PlantRules.floorAt(P.pos), P.pos.z); ch.mesh.position.copy(ch.pos); ch.forHuman = P;
       return done("Here — it's yours", true);
     }
     if (o.id === 'guard') {
@@ -16204,6 +16687,149 @@ const Comms = {
   aggressive(ag) { return G.time < (this.aggrUntil[ag.team] || 0); },
 };
 
+// ============================================================ CHAT COMMANDS: a team chat line with slash commands for bot teammates
+// Enter (rebindable: Settings → Keybinds → Team chat) opens a one-line team chat; "/" opens it with the slash typed.
+// The parser is pure (text → { cmd, args }) and the handlers only talk to the game through Comms / G.mode, so the chat
+// box, the parser and the bot side stay separate:
+//   /drop            the bot carrying the Spike gets it to you: dropped at its feet, tossed your way, if you're within
+//                    12 m and it can see you; otherwise it brings it and drops it at your feet
+//   /drop now        the carrier drops it right where it stands (alias: /drop here)
+//   /pass [name]     the carrier hands it to the nearest teammate (or the one named); a bot receiver walks over and grabs it
+//   /spike           where's the Spike?        /help   the list
+// Plain sentences that ask for it ("drop the spike", "spike pls", "can I get the spike") run /drop. Anything else is
+// shown as a team chat line.
+const ChatCmd = {
+  open: false, el: null, inp: null, hist: [], hi: -1, NEAR: 12,
+  stats: { opened: 0, sent: 0, drop: 0, dropNow: 0, pass: 0, unknown: 0 },
+  HELP: [['/drop', 'carrier gets the Spike to you'], ['/drop now', 'carrier drops it where it stands'], ['/pass [name]', 'hand it to the nearest (or named) teammate'], ['/spike', "where's the Spike?"]],
+  // ---------------------------------------------------------------- parser (pure)
+  parse(text) {
+    const t = String(text || '').trim().replace(/\s+/g, ' '); if (!t) return null;
+    if (t[0] === '/') {
+      const [head, ...rest] = t.slice(1).split(' '), c = head.toLowerCase(), args = rest.map(s => s.toLowerCase());
+      const alias = { d: 'drop', drop: 'drop', dropspike: 'drop', give: 'drop', gimme: 'drop', p: 'pass', pass: 'pass', hand: 'pass', spike: 'spike', s: 'spike', where: 'spike', h: 'help', help: 'help', '?': 'help', commands: 'help' }[c];
+      if (!alias) return { cmd: 'unknown', args: [c] };
+      if (alias === 'drop' && args[0] && /^(now|here|it|down)$/.test(args[0])) return { cmd: 'dropNow', args: [] };
+      if (alias === 'drop' && args[0] && args[0] !== 'me' && args[0] !== 'spike') return { cmd: 'pass', args };   // /drop <name> hands it to that player
+      return { cmd: alias, args: alias === 'pass' ? args.filter(a => a !== 'to' && a !== 'spike') : args };
+    }
+    const low = t.toLowerCase();
+    if (/\bspike\b/.test(low) && /\b(drop|give|pass|need|want|get|gimme|pls|plz|please|me)\b/.test(low)) {
+      const to = low.match(/\b(?:pass|give)\b.*?\bto ([a-z0-9_-]+)/); if (to && to[1] !== 'me') return { cmd: 'pass', args: [to[1]] };
+      return { cmd: /\b(drop it now|drop it here|just drop)\b/.test(low) ? 'dropNow' : 'drop', args: [], natural: true };
+    }
+    if (/^(where('?s| is) (the )?spike|who has (the )?spike)\??$/.test(low)) return { cmd: 'spike', args: [], natural: true };
+    return { cmd: 'say', args: [t] };
+  },
+  // ---------------------------------------------------------------- chat box
+  ensure() {
+    if (this.el) return;
+    const el = document.createElement('div'); el.id = 'chatbar'; el.className = 'hidden';
+    el.innerHTML = '<span class="tag">TEAM</span><input id="chatin" maxlength="96" autocomplete="off" spellcheck="false" placeholder="Message or /help"><span class="hint">Enter send · Esc close</span>';
+    (document.getElementById('hud') || document.body).appendChild(el); this.el = el; this.inp = el.querySelector('input');
+  },
+  can() { const P = G.player; return G.running && !G.paused && P && G.mode && G.mode.teamBased && !G.mode.range && !UI.buyOpen && !(typeof Wheel !== 'undefined' && Wheel.open) && !(typeof Placement !== 'undefined' && Placement.mode); },
+  openBox(prefill) {
+    if (typeof Net !== 'undefined' && Net.active) return Net.gcOpenCmd(prefill);   // multiplayer: its chat box takes it
+    if (this.open || !this.can()) return false; this.ensure();
+    this.open = true; this.stats.opened++; this.hi = -1; Input.keys = {}; const P = G.player; P.input.f = P.input.r = 0; P.input.fire = false; P.input.alt = false;
+    this.el.classList.remove('hidden'); this.inp.value = prefill || ''; setTimeout(() => { try { this.inp.focus(); this.inp.setSelectionRange(this.inp.value.length, this.inp.value.length); } catch (e) { } }, 0);
+    return true;
+  },
+  close() { if (!this.open) return; this.open = false; if (this.el) { this.el.classList.add('hidden'); this.inp.blur(); } Input.keys = {}; },
+  // keyboard while the box is open: the input gets the characters; Enter sends, Esc closes, ↑/↓ walk the history
+  key(e, down) {
+    if (!down) return true;
+    const c = e.code;
+    if (c === 'Enter' || c === 'NumpadEnter') { e.preventDefault(); const v = this.inp.value; this.close(); if (v.trim()) this.submit(v); return true; }
+    if (c === 'Escape') { this.close(); return true; }
+    if (c === 'ArrowUp' || c === 'ArrowDown') { e.preventDefault(); if (!this.hist.length) return true; this.hi = clamp(this.hi + (c === 'ArrowUp' ? 1 : -1), -1, this.hist.length - 1); this.inp.value = this.hi < 0 ? '' : this.hist[this.hist.length - 1 - this.hi]; return true; }
+    if (c === 'Tab') { e.preventDefault(); return true; }
+    return true;
+  },
+  // ---------------------------------------------------------------- handlers
+  submit(text, P) {
+    P = P || G.player; if (!P || !G.mode || !G.mode.teamBased) return null;
+    this.hist.push(text); if (this.hist.length > 20) this.hist.shift(); this.stats.sent++;
+    const q = this.parse(text); if (!q) return null;
+    const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    if (q.cmd !== 'help') UI.comms(`<span class="me">${esc(P.name || 'You')}</span> ${esc(text.trim())}`);
+    const r = this.run(q, P); return Object.assign({ q }, r || {});
+  },
+  sys(t) { UI.comms(`<span class="sys">${t}</span>`); },
+  run(q, P) {
+    const M = G.mode, ch = M.charge, team = P.team, atk = M.sideOf && M.sideOf(P) === 'atk', mates = Comms.mates(P), car = Comms.carrier(team);
+    const nearest = (pos, list) => (list || mates).slice().sort((a, b) => a.pos.distanceTo(pos) - b.pos.distanceTo(pos))[0] || null;
+    const reply = (b, t, ok) => { if (b) G.later(rand(0.25, 0.6), () => { if (b.alive) Comms.say(b, t, ok); }); };
+    switch (q.cmd) {
+      case 'help': this.sys('Commands: ' + this.HELP.map(([c, d]) => `<b>${c}</b> ${d}`).join(' · ')); return { ok: true };
+      case 'unknown': this.stats.unknown++; this.sys(`Unknown command /${q.args[0].replace(/[^a-z0-9?]/gi, '')} — try /help`); return { ok: false };
+      case 'say': return { ok: true };
+      case 'spike': if (ch) Comms.spikeIssue('spikeStatus', null, P); return { ok: true };
+    }
+    // the Spike requests
+    if (!ch || !ch.mesh) { this.sys('No Spike in this mode'); return { ok: false, why: 'mode' }; }
+    if (!atk) { reply(nearest(P.pos), "We're defending — no Spike on us", false); return { ok: false, why: 'def' }; }
+    if (M.phase !== 'buy' && M.phase !== 'live') { reply(nearest(P.pos), ch.state === 'planted' ? `It's planted on ${ch.site}` : 'Round is over', false); return { ok: false, why: 'phase' }; }
+    if (q.cmd === 'drop' || q.cmd === 'dropNow') {
+      if (car === P) { if (q.cmd === 'dropNow') { M.dropCharge(P); return { ok: true, who: 'you' }; } this.sys('You have the Spike — /drop now drops it, /pass hands it on'); return { ok: false, why: 'mine' }; }
+      if (!car) { reply(nearest(ch.state === 'dropped' ? ch.pos : P.pos), ch.state === 'dropped' ? `It's on the ground at ${Comms.where(ch.pos)}` : "Nobody's carrying it", false); return { ok: false, why: 'none' }; }
+      if (!car.ai) { this.sys(`${car.name} has it`); return { ok: false, why: 'human' }; }
+      return q.cmd === 'dropNow' ? this.dropNow(car, P) : this.giveTo(car, P, P);
+    }
+    if (q.cmd === 'pass') {
+      if (!car) { reply(nearest(P.pos), "Nobody's carrying it", false); return { ok: false, why: 'none' }; }
+      const others = G.agents.filter(a => a.team === team && a.alive && a !== car);
+      let to = null;
+      if (q.args[0]) { const n = q.args.join(' '); to = n === 'me' ? P : others.find(a => (a.name || '').toLowerCase() === n) || others.find(a => (a.name || '').toLowerCase().startsWith(n)) || others.find(a => a.A && a.A.name && a.A.name.toLowerCase().startsWith(n)) || null;
+        if (!to) { this.sys(`No teammate called "${q.args.join(' ').replace(/[^a-z0-9 _-]/gi, '')}"`); return { ok: false, why: 'name' }; } }
+      else to = nearest(car.pos, others);
+      if (!to) { reply(car.ai ? car : nearest(P.pos), 'Nobody to pass it to', false); return { ok: false, why: 'alone' }; }
+      if (car === P) { this.stats.pass++; M.dropCharge(P); this.toss(P, to); if (to.ai) { Comms.activate(to, 'grab', null, P); reply(to, 'Got it — securing the Spike', true); } return { ok: true, to: to.name }; }
+      if (!car.ai) { this.sys(`${car.name} has it`); return { ok: false, why: 'human' }; }
+      return this.giveTo(car, to, P);
+    }
+    return { ok: false };
+  },
+  // the carrier drops it right now, where it stands
+  dropNow(car, P) {
+    const M = G.mode; if (car.ai.order && car.ai.order.id === 'dropTo') car.ai.order = null;
+    M.dropCharge(car); M.charge.forHuman = P; M.charge.dropT = G.time; this.stats.dropNow++;
+    G.later(rand(0.25, 0.5), () => { if (car.alive) Comms.say(car, `Dropped it — ${Comms.where(M.charge.pos)}`, true); });
+    return { ok: true, how: 'now' };
+  },
+  // hand the Spike from a bot carrier to `to` (you or a teammate): close and in sight → dropped now, tossed their way;
+  // far → you: the bot walks it over (Comms' dropTo); a bot receiver walks over and grabs it
+  giveTo(car, to, P) {
+    const M = G.mode, ch = M.charge, d = car.pos.distanceTo(to.pos), see = World.los(car.eye(new V3()), to.eye(new V3()));
+    if (d <= this.NEAR && see && Math.abs(car.pos.y - to.pos.y) < 1.6) {
+      if (car.ai.order && car.ai.order.id === 'dropTo') car.ai.order = null;
+      M.dropCharge(car); this.toss(car, to);
+      if ((to.isHuman || to.remote) && !G.autopilot) ch.forHuman = to; else if (to.ai) Comms.activate(to, 'grab', null, P);
+      if (to === P) this.stats.drop++; else this.stats.pass++;
+      G.later(rand(0.2, 0.45), () => { if (car.alive) Comms.say(car, to === P ? "Here — it's yours" : `Passing it to ${to.name}`, true); });
+      return { ok: true, how: 'toss', to: to.name };
+    }
+    if (to === P) {   // far: bring it over
+      if (Comms.busy(car)) { const bz = Comms.busy(car); Comms.say(car, bz, true); car.ai.pend = { id: 'dropTo', until: G.time + 8, from: P }; return { ok: true, how: 'later' }; }
+      if (d > 70) { Comms.say(car, `Too far — come to me at ${Comms.where(car.pos)}`, false); return { ok: false, why: 'far' }; }
+      Comms.activate(car, 'dropTo', null, P); this.stats.drop++; G.later(rand(0.25, 0.5), () => { if (car.alive) Comms.say(car, 'Bringing you the Spike', true); });
+      return { ok: true, how: 'bring' };
+    }
+    // a far bot receiver: drop it now and send the receiver to grab it
+    M.dropCharge(car); if (to.ai) Comms.activate(to, 'grab', null, P); this.stats.pass++;
+    G.later(rand(0.2, 0.45), () => { if (car.alive) Comms.say(car, `Dropped it for ${to.name} at ${Comms.where(M.charge.pos)}`, true); });
+    return { ok: true, how: 'drop', to: to.name };
+  },
+  // move a just-dropped Spike up to 1.6 m toward `to`, onto walkable ground on the dropper's level
+  toss(from, to) {
+    const ch = G.mode.charge, dx = to.pos.x - from.pos.x, dz = to.pos.z - from.pos.z, L = Math.hypot(dx, dz); if (L < 0.3) return;
+    const k = Math.min(1.6, L - 0.6) / L; if (k <= 0) return;
+    const q = new V3(from.pos.x + dx * k, from.pos.y, from.pos.z + dz * k); if (!World.los(new V3(from.pos.x, from.pos.y + 0.5, from.pos.z), new V3(q.x, from.pos.y + 0.5, q.z))) return;
+    Abil.snapWalk(q, from.pos.y + 0.5); if (World.vert && Math.abs(q.y - from.pos.y) > 0.5) return;
+    ch.pos.set(q.x, World.vert ? q.y : 0, q.z); ch.mesh.position.copy(ch.pos);
+  },
+};
 // ============================================================ v29 POST-DEATH COMMS
 // Dead players and bots keep giving localized information — spotted enemies, where they died and to whom, enemy counts on a
 // site, rotations, spike status — but cannot give macro directives (rush, rotate, save, group up, plant, buy calls): those
@@ -16786,7 +17412,7 @@ const Ping = {
       if (type === 'enemy' && target) Bots.reveal(target, owner.team);
       else if (a.pos.distanceTo(pos) < 35) { a.ai.investigate = pos.clone(); a.ai.investT = G.time + 3; }
     }
-    if (owner.isHuman && G.mode.teamBased && typeof Brain !== 'undefined') Brain.onPing(owner, type, pos);
+    if ((owner.isHuman || owner.remote) && G.mode.teamBased && typeof Brain !== 'undefined') Brain.onPing(owner, type, pos);
   },
   // bots call out enemies they spot for the player's team
   botSpot(ag, e) {
@@ -18132,6 +18758,7 @@ const Input = {
       if (lobbyUp && !modalUp && !typing && $('pause').classList.contains('hidden') && (c === 'Escape' || c === 'Enter' || c === 'NumpadEnter')) { e.preventDefault(); Sfx.init(); Sfx.ui(); if (c === 'Escape') Lobby.flowBack(); else Lobby.flowNext(); }
       return;
     }
+    if (ChatCmd.open) { ChatCmd.key(e, down); return; }   // the chat line owns the keyboard while it's open
     if (down && c === 'Escape' && G.paused) { e.preventDefault(); if (!$('pause').classList.contains('hidden')) closeSettings(); else resumeGame(); return; }
     const P = G.player, a = this.actionOf(c);
     if (this.locked && (a || c === 'Enter' || c === 'Backspace' || c === 'Tab' || e.ctrlKey || c === 'F2' || c === 'F3' || c === 'F4')) e.preventDefault();
@@ -18167,6 +18794,7 @@ const Input = {
       if (c === 'Enter' || c === 'Backspace') { const el = document.elementFromPoint(this.vx, this.vy), b = el && el.closest('[data-buy]'); if (b) UI.buyClick(b.dataset.buy, c === 'Backspace'); }
       return;
     }
+    if (a === 'chat' || c === 'Slash') { if (ChatCmd.openBox(c === 'Slash' && a !== 'chat' ? '/' : '')) { e.preventDefault(); return; } }
     if (a === 'ping') { Ping.fromAim(P); return; }
     if (!P.alive && G.mode && G.mode.teamBased) {   // v27: abilities usable after death (Not Dead Yet, Ruse)
       if (a === 'ult' && P.A.abilities.X.kind === 'secondLife') { Abil.use(P, 'X'); return; }
@@ -18284,11 +18912,11 @@ function startGame(fromClick) {
 function pause(on) {   // pausing never leaves an ability, pad or drone half-open
   if (!G.running) return;
   G.paused = on; $('pausemenu').classList.toggle('hidden', !on); if (!on) $('pause').classList.add('hidden');
-  if (on) { $('clickplay').classList.add('hidden'); UI.boardOpen = false; $('board').classList.add('hidden'); }   // v35: the pause menu is the only prompt on screen
+  if (on) { ChatCmd.close(); $('clickplay').classList.add('hidden'); UI.boardOpen = false; $('board').classList.add('hidden'); }   // v35: the pause menu is the only prompt on screen
   if (!on) Input.capture = null;
   if (on) { if (G.player) AbilHand.cancel(G.player, true); Placement.close(); UI.toggleBigMap(false);  syncSettingsUI(); Input.keys = {}; if (G.player) { G.player.input.fire = false; G.player.input.alt = false; } }
 }
-function quitToMenu() { if (Net.active) Net.onQuit(); G.running = false; G.paused = false; clearGame(); AllyHUD.clear(); { const ch = $('range-agents-chip'); if (ch) ch.classList.add('hidden'); } Input.unlock(); for (const id of ['hud', 'pause', 'pausemenu', 'endscreen', 'loadcard', 'rankup', 'rangepanel']) { const el = $(id); if (el) el.classList.add('hidden'); } $('menu').classList.remove('hidden'); Lobby.refreshNav(); Lobby.show(Lobby.view === 'settings' ? 'play' : Lobby.view); Lobby.flowMap = null; Lobby.flowGo('mode'); try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { } }
+function quitToMenu() { ChatCmd.close(); if (Net.active) Net.onQuit(); G.running = false; G.paused = false; clearGame(); AllyHUD.clear(); { const ch = $('range-agents-chip'); if (ch) ch.classList.add('hidden'); } Input.unlock(); for (const id of ['hud', 'pause', 'pausemenu', 'endscreen', 'loadcard', 'rankup', 'rangepanel']) { const el = $(id); if (el) el.classList.add('hidden'); } $('menu').classList.remove('hidden'); Lobby.refreshNav(); Lobby.show(Lobby.view === 'settings' ? 'play' : Lobby.view); Lobby.flowMap = null; Lobby.flowGo('mode'); try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { } }
 
 // ============================================================ CAMERA & VIEW
 function updateView(dt) {
@@ -19436,6 +20064,10 @@ const Net = {
       }
       return _place.call(this, owner, type, pos, target);
     };
+    if (typeof Comms !== 'undefined' && !Comms._mp) {
+      Comms._mp = true; const _cs = Comms.say;
+      Comms.say = function (bot, text, ok, voice) { if (N.isHost() && bot && bot.nid != null) N.bcast({ e: 'y', t: bot.team, n: bot.nid, x: String(text).replace(/<[^>]+>/g, '') }); return _cs.call(this, bot, text, ok, voice); };
+    }
     const _say = Brain.say;
     Brain.say = function (team, bot, text, force) {
       if (N.isHost() && G.mode && G.mode.teamBased && bot && bot.nid != null) { const p = this.plans && this.plans[team]; if (force || !p || G.time - (p.lastSay || -9) >= 1.2) N.bcast({ e: 'y', t: team, n: bot.nid, x: text }); }
@@ -19886,6 +20518,9 @@ Object.assign(Net, {
     const now = performance.now(), R = this._chatRate || (this._chatRate = {}), hist = (R[from] || []).filter(t => now - t < 5000);
     if (hist.length >= 5) { const m = { e: 'chat', sys: 1, x: 'Slow down · up to 5 messages every 5 seconds' }; if (from === 'H') this.addChat(m); else this.tx.send(from, m); return; }
     hist.push(now); R[from] = hist;
+    const cq = ch === 'team' ? this.cmdOf(x) : null;
+    if (cq && (cq.cmd === 'help' || cq.cmd === 'unknown')) { this.cmdRun(from, cq); return; }   // only the asker sees those
+    if (cq) setTimeout(() => this.cmdRun(from, cq), 0);   // after the line itself has gone out
     const live = !!(L.inGame || this.active), party = this.partyMode();
     for (const r of L.players) {
       if (ch === 'team' && !this.sameSide(r, p)) continue;
@@ -19927,6 +20562,16 @@ Object.assign(Net, {
   lobbySend() { const i = $('mp-chin'); if (this.sendChat(this.lchCh, i.value)) i.value = ''; i.focus(); },
 
   // ---- in-game chat: Enter = team, Shift+Enter = all. Sits bottom-left, clear of the minimap, callouts, killfeed and HUD bar.
+  // the game's "/" (and its Team chat key, when this capture misses it) opens this box, with the slash typed
+  gcOpenCmd(prefill) { if (!this.canGameChat()) return false; this.gcOpen('team'); const i = $('mpgc-in'); if (prefill) { i.value = prefill; try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) { } } return true; },
+  // Spike commands typed in team chat during a match (/drop, /drop now, /pass [name], /spike, /help, "spike pls"…)
+  cmdOf(x) { if (typeof ChatCmd === 'undefined' || !this.active || !G.running || !G.mode || !G.mode.teamBased) return null; const q = ChatCmd.parse(x); return q && q.cmd !== 'say' ? q : null; },
+  cmdRun(from, q) {   // host: run it as that player; its system lines go back to them alone, bot replies to their team
+    const P = from === 'H' ? G.player : G.agents.find(a => a.remote === from); if (!P) return;
+    const back = t => { const m = { e: 'chat', sys: 1, x: String(t).replace(/<[^>]+>/g, '') }; if (from === 'H') this.addChat(m); else this.tx.send(from, m); };
+    const prev = ChatCmd.sys; ChatCmd.sys = back;
+    try { ChatCmd.run(q, P); } catch (e) { } finally { ChatCmd.sys = prev; }
+  },
   canGameChat() {
     if (!this.active || !this.role || !G.running || G.paused || Input.capture) return false;
     if (!$('pause').classList.contains('hidden') || !$('mp').classList.contains('hidden')) return false;
@@ -19960,13 +20605,15 @@ Object.assign(Net, {
   },
   gcBar() { const l = $('mpgc-ch'); if (!l) return; l.textContent = this.gcCh === 'all' ? 'All' : 'Team'; l.className = this.gcCh; },
   // the chat keys from Settings → Controls (defaults: Enter = team, U = all; Shift + the team key also opens All)
-  chatKeys() { const k = a => { try { return Input.key(a) || ''; } catch (e) { return ''; } }; return { team: k('chatTeam'), all: k('chatAll') }; },
+  chatKeys() { const k = a => { try { return Input.key(a) || ''; } catch (e) { return ''; } }; return { team: k('chat'), all: k('chatAll') }; },   // team = the game's own Team chat bind
   // a save from before chat existed may already use Enter/U for something else: move chat to a free key rather than share one
   fixChatKeys() {
     try {
-      const B = Settings.binds, used = a => Object.keys(B).some(x => x !== a && B[x] === B[a]) || (Input.crouchCode === B[a]);
+      const B = Settings.binds;
+      if ('chatTeam' in B) { if (B.chatTeam && B.chatTeam !== 'Enter' && (!B.chat || B.chat === 'Enter')) B.chat = B.chatTeam; delete B.chatTeam; Settings.save(); }   // one team-chat bind now (the game's)
+      const used = a => Object.keys(B).some(x => x !== a && B[x] === B[a]) || (Input.crouchCode === B[a]);
       const pickFree = (a, list) => { if (B[a] && B[a] !== 'Escape' && !used(a)) return false; B[a] = list.find(c => !Object.values(B).includes(c) && c !== Input.crouchCode) || ''; return true; };
-      const ch = pickFree('chatTeam', ['Enter', 'NumpadEnter', 'Backslash']) | pickFree('chatAll', ['KeyU', 'KeyJ', 'KeyK', 'KeyL', 'KeyO', 'KeyP', 'KeyI', 'KeyH', 'KeyN']);
+      const ch = pickFree('chat', ['Enter', 'NumpadEnter', 'Backslash']) | pickFree('chatAll', ['KeyU', 'KeyJ', 'KeyK', 'KeyL', 'KeyO', 'KeyP', 'KeyI', 'KeyH', 'KeyN']);
       if (ch) Settings.save();
     } catch (e) { }
   },
