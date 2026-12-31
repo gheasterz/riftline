@@ -1,4 +1,4 @@
-<!doctype html><html><head><script>window.RL_BUILD='eb42af69';</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><script>window.RL_BUILD='9c3c418c';</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>SuperSparkNotes | Flashcards</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -8233,7 +8233,7 @@ function armsGeo(agentId) {
 //   it starts from what worked last time, drops quickly when frames are slow, and only creeps back up after a long smooth run.
 //   No step changes anything that affects gameplay.
 const GFX = {
-  LV: { 3: { msaa: 4, ao: 1, sm: 4096 }, 2: { msaa: 0, ao: 1, sm: 2048 }, 1: { msaa: 0, ao: 0, sm: 2048 }, 0: { msaa: 0, ao: 0, sm: 1024 } },
+  LV: { 3: { msaa: 4, ao: 0, sm: 4096 }, 2: { msaa: 0, ao: 0, sm: 2048 }, 1: { msaa: 0, ao: 0, sm: 2048 }, 0: { msaa: 0, ao: 0, sm: 1024 } },
   STEPS: [[3, 1], [2, 1], [1, 1], [1, 0.85], [0, 0.78], [0, 0.66], [0, 0.55]],   // [effect level, render scale]
   auto: 1, slow: 0, good: 0, t0: 0, n: 0, hold: 0, capped: false, soft: false,
   lv() { const m = Settings.fx || 'auto'; return m === 'max' ? 3 : m === 'lite' ? 0 : this.STEPS[this.auto][0]; },
@@ -8577,7 +8577,7 @@ const GTex = {
     this.skyMat.uniforms.time.value = performance.now() / 1000; if (typeof GFoliage !== 'undefined') GFoliage.time.value = performance.now() / 1000;
     MapChunks.prep(this.camera);
     if (!usePost) { GFX_LIN.value = 0; r.setRenderTarget(null); r.clear(true, true, false); r.render(this.scene, this.camera); if (this.vmVisible) { r.clearDepth(); r.render(this.vmScene, this.vmCamera); } return; }
-    GFX_LIN.value = 1; const u = this.post.uniforms, C = this.camera; u.far.value = C.far; u.time.value = performance.now() / 1000;
+    GFX_LIN.value = 1; const u = this.post.uniforms, C = this.camera; u.aoK.value = GFX.cfg().ao ? 1 : 0; u.far.value = C.far; u.time.value = performance.now() / 1000;
     r.setRenderTarget(this.rt); r.clear(true, true, false); this.sceneWithShadows(C);
     if (this.vmVisible) { this.syncVM(); r.clearDepth(); r.render(this.vmScene, this.vmCamera); }
     if (GFX.cfg().ao) { const A = this.aoMat.uniforms; A.far.value = C.far; const t = Math.tan(C.fov * DEG / 2); A.proj.value.set(t * C.aspect, t); this.pass(this.aoMat, this.aoA);
@@ -23306,7 +23306,7 @@ function boot() {
   if (!AGENTS[Settings.agent]) Settings.agent = 'vanta';
   if (Settings.map !== 'random' && !MAPS[Settings.map]) Settings.map = 'random';
   R.init($('game'));
-  GFX.detect(); World.load(MAPS.saltworks); R.sketch = R.menuMap = true; try { R.buildMap(MAPS.saltworks); } finally { R.sketch = false; }
+  GFX.detect(); GFX.apply(); World.load(MAPS.saltworks); R.sketch = R.menuMap = true; try { R.buildMap(MAPS.saltworks); } finally { R.sketch = false; }
   if (GFX.soft && !Settings.softSeen) { Settings.softSeen = 1; Settings.graphics = 'low'; Settings.save(); }
   R.setQuality(Settings.graphics === 'low' ? 'low' : 'high'); if (GFX.soft) SoftNote.show();
   if (!['quick', 'standard', 'dm', 'rq', 'rs', 'range', 'custom'].includes(Settings.mode)) Settings.mode = 'quick';
